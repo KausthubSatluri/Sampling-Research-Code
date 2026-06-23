@@ -1,3 +1,7 @@
+### CLAUDE GENERATED FLOW VISUALIZATION CODE ###
+# There are some small pieces that are not claude generated, 
+# but just assume everything is and take it with a grain of salt
+
 """Visualizations of ULA particles flowing from the initial (log-normal)
 distribution toward the Gaussian target.
 
