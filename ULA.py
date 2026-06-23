@@ -1,3 +1,5 @@
+### ALL CODE IS HANDWRITTEN EXCLUDING SPECIFIC MENTIONS OF CLAUDE WRITTEN CODE ###
+
 import math
 import numpy as np
 import matplotlib.pyplot as plt
@@ -159,8 +161,7 @@ def plot_initial_mmd_by_dimension(dimensions=range(1, 501), device="mps"):
 
 #plot_initial_mmd_by_dimension()
 
-if __name__ == "__main__":
-     main()
+main()
 
 
 ### TESTING MMD FOR EXTREMELY HIGH DIMENSIONS ###
