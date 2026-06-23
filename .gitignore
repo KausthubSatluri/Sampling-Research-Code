@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Tooling / editor config
+.claude/
+.vscode/
+pyrefly.toml
+
+# macOS
+.DS_Store
+
+# Generated visualizations (regenerable by running the scripts)
+*.gif
+*.png
