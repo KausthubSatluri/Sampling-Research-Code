@@ -3,6 +3,7 @@ from abc import ABC, abstractmethod
 import math
 import os
 import sys
+import time
 import numpy as np
 import torch
 from torch.distributions import MultivariateNormal
@@ -117,7 +118,16 @@ class Experiment:
         _REGISTRY.append(self)
 
     def optimize(self, step_size: float, device: str = "cpu", report: int = 1,
-                 capture: bool = False):
+                 capture: bool = False, stop_below: float | None = None, patience: int = 5):
+        """Run optimization with optional early stopping and per-step timing.
+
+        stop_below: if not None, stops the run once the metric has stayed at or below
+                    the threshold for `patience` consecutive reports (sustained convergence).
+        patience: number of consecutive reports to wait before triggering early stopping.
+
+        After optimization completes, self.step_times holds per-step sampler wall times
+        (seconds) from this call, stored as a plain list of floats.
+        """
         X = self.initial.sample(device)
 
         # Optional thin-projection capture for the animation: coords 0 & 1 of every
@@ -133,8 +143,11 @@ class Experiment:
 
         recorded_steps = []
         metric_history = []
+        step_times = []
         for step in range(self.steps):
+            t0 = time.perf_counter()
             X = self.sampler.step(X, self.target, step_size, device)
+            step_times.append(time.perf_counter() - t0)
             if capture:
                 c0.append(snap(X[:, 0]))
                 c1.append(snap(X[:, 1]))
@@ -142,6 +155,12 @@ class Experiment:
                 distance = self.metric.distance(X, device).item()
                 recorded_steps.append(step + 1)
                 metric_history.append(distance)
+                # Early stopping: if the last `patience` entries are all <= stop_below, break
+                if stop_below is not None and len(metric_history) >= patience:
+                    if all(v <= stop_below for v in metric_history[-patience:]):
+                        break
+
+        self.step_times = step_times
 
         if capture:
             self.flow_record = {

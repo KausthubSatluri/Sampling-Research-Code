@@ -134,12 +134,17 @@ def build_experiments():
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--repeats", type=int, default=3)
-    ap.add_argument("--json", type=Path, default=None)
+    ap.add_argument("--only", type=str, default=None)
+    ap.add_argument("--h", type=float, default=None)
+    ap.add_argument("--json", type=Path, default=Path("Experiments/bench_results/bench.json"))
     args = ap.parse_args()
 
     results = []
     for name, exp, h in build_experiments():
-        res = bench(name, exp, h, args.repeats)
+        if args.only is not None and args.only not in name:
+            continue
+        step_size = args.h if args.h is not None else h
+        res = bench(name, exp, step_size, args.repeats)
         results.append(res)
         med = lambda key: sorted((r[key] if r[key] is not None else float("inf"))
                                  for r in res["runs"])[len(res["runs"]) // 2]
@@ -150,6 +155,7 @@ def main():
               f"wall->conv={wall if wall != float('inf') else 'never'} "
               f"({med('ms_per_step'):.1f} ms/step)")
     if args.json:
+        args.json.parent.mkdir(parents=True, exist_ok=True)
         args.json.write_text(json.dumps(results, indent=2))
         print(f"wrote {args.json}")
 

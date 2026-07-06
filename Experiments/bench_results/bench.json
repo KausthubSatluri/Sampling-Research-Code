@@ -1,0 +1,23 @@
+[
+  {
+    "name": "gauss/ula",
+    "step_size": 1.0,
+    "steps": 100,
+    "N": 1000,
+    "floor_median": 0.0004290640354156494,
+    "floor_p95": 0.0012903151800855994,
+    "threshold": 0.002580630360171199,
+    "runs": [
+      {
+        "seed": 1234,
+        "mmd_initial": 0.4853299856185913,
+        "mmd_final": 0.0009726881980895996,
+        "steps_to_converge": 26,
+        "wall_s_to_converge": 0.0017585810273885727,
+        "flow_time_to_converge": 26.0,
+        "wall_s_total": 0.005496210913406685,
+        "ms_per_step": 0.05496210913406685
+      }
+    ]
+  }
+]
