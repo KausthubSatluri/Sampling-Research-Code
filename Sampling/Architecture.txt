@@ -132,10 +132,9 @@ class Kernel: the (unnormalized) Gaussian kernel and its distance helpers
 Visualization (flow_viz.py): Experiment-driven, triggered by run(animate=True)
     render_all(experiment, which="all", device="cpu"):
         # Pulls every parameter from the Experiment via _cfg(), does one
-        # d-dimensional run, and renders up to three views into output_dir:
+        # d-dimensional run, and renders up to two views into output_dir:
         #   A  flow_landscape_2d  - 2D potential level sets + particle cloud w/ trails
         #   C  coord_morph        - one coordinate morphing initial -> Gaussian
-        #   D  radial_shell       - density of ||X - mu|| converging onto the target shell
     # Overlays assume an isotropic GaussianTarget (constant mean, sigma^2 * I).
 
 ================================================================================

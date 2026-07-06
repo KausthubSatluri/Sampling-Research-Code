@@ -10,6 +10,7 @@ env/
 
 # Tooling / editor config
 .claude/
+CLAUDE.md
 .vscode/
 pyrefly.toml
 

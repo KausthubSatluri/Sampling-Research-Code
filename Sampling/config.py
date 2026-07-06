@@ -1,6 +1,5 @@
 from __future__ import annotations
 from abc import ABC, abstractmethod
-import atexit
 import math
 import os
 import sys
@@ -25,12 +24,12 @@ PLOT_ARTIFACTS = frozenset({
     "mmd_over_time.png",
     "flow_landscape_2d.png", "flow_landscape_2d.gif",
     "coord_morph.png", "coord_morph.gif",
-    "radial_shell.png", "radial_shell.gif",
 })
 
-# Every Experiment constructed this session registers here (see __post_init__). The
-# atexit hook treats each registered experiment's output_dir as "active" and prunes any
-# other directory holding orphaned plots -- i.e. plots from experiments no longer in
+# Every Experiment constructed this session registers here (see __post_init__).
+# prune_orphan_plots -- opt-in, called explicitly (e.g. at the end of tests.py) --
+# treats each registered experiment's output_dir as "active" and prunes any other
+# directory holding orphaned plots -- i.e. plots from experiments no longer in
 # tests.py. Registry-driven so the active set == the experiments actually defined.
 _REGISTRY: list[Experiment] = []
 
@@ -83,8 +82,6 @@ def prune_orphan_plots(experiments: list[Experiment] | None = None) -> None:
                 print(f"[prune] kept {dirpath}: non-plot files remain")
 
 
-atexit.register(prune_orphan_plots)
-
 ### END PLOTTING SCAFFOLDING CODE ###################################################################################
 
 @dataclass
@@ -103,8 +100,6 @@ class Experiment:
     particle_count: int = field(init=False)
     dimension: int = field(init=False)
     flow_record: dict | None = field(default=None, init=False)
-    # Whether the radius ||X - mu|| can be captured
-    capture_rad: bool = field(default=True, init=False)
 
     def __post_init__(self):
         # Derive particle count and dimension from data
@@ -117,27 +112,24 @@ class Experiment:
         # Ensure this experiment's output directory exists
         os.makedirs(self.output_dir, exist_ok=True)
 
-        # Register as "active" so the atexit prune_orphan_plots pass keeps this
+        # Register as "active" so an explicit prune_orphan_plots call keeps this
         # experiment's output_dir and only cleans plots from experiments no longer defined.
         _REGISTRY.append(self)
-
-        # The radial-shell view needs a single target mean; a mixture has none, so
-        # don't capture the radius for it (animate() also drops that view for mixtures).
-        self.capture_rad = not isinstance(self.target, GaussianMixtureTarget)
 
     def optimize(self, step_size: float, device: str = "cpu", report: int = 1,
                  capture: bool = False):
         X = self.initial.sample(device)
 
         # Optional thin-projection capture for the animation: coords 0 & 1 of every
-        # particle each step, plus the radius ||X - mu|| (skipped for mixtures). Recorded
-        # every step regardless of `report` -- the animation needs one frame per step.
+        # particle each step. Recorded every step regardless of `report` -- the
+        # animation needs one frame per step.
+        def snap(t):
+            return t.detach().cpu().numpy().copy()
+        c0: list[np.ndarray] = []
+        c1: list[np.ndarray] = []
         if capture:
-            def snap(t):
-                return t.detach().cpu().numpy().copy()
-            mean = self.target.mean.to(device) if self.capture_rad else None
-            c0, c1 = [snap(X[:, 0])], [snap(X[:, 1])]
-            rad = [snap((X - mean).norm(dim=1))] if self.capture_rad else None
+            c0.append(snap(X[:, 0]))
+            c1.append(snap(X[:, 1]))
 
         recorded_steps = []
         metric_history = []
@@ -146,8 +138,6 @@ class Experiment:
             if capture:
                 c0.append(snap(X[:, 0]))
                 c1.append(snap(X[:, 1]))
-                if self.capture_rad:
-                    rad.append(snap((X - mean).norm(dim=1)))
             if (step + 1) % report == 0:
                 distance = self.metric.distance(X, device).item()
                 recorded_steps.append(step + 1)
@@ -157,7 +147,6 @@ class Experiment:
             self.flow_record = {
                 "c0": np.stack(c0),
                 "c1": np.stack(c1),
-                "rad": np.stack(rad) if self.capture_rad else None,
             }
 
         return X, recorded_steps, metric_history
@@ -201,7 +190,11 @@ class Experiment:
         all_metrics = []
         for step_size, recorded_steps, metric_history in runs:
             time_axis = np.array(recorded_steps) * step_size
-            ax.plot(time_axis, metric_history, linewidth=1.2, label=f"step_size = {step_size}")
+            start, end = metric_history[0], metric_history[-1]
+            label = f"step_size = {step_size} (start {start:.2e}, end {end:.2e})"
+            line, = ax.plot(time_axis, metric_history, linewidth=1.2, label=label)
+            # Mark the first/last points so the start/end values are also visible on the curve itself.
+            ax.scatter([time_axis[0], time_axis[-1]], [start, end], color=line.get_color(), s=15, zorder=3)
             all_metrics.extend(metric_history)
 
         ax.set_xlabel("Time (step x step_size)")
@@ -230,17 +223,10 @@ class Experiment:
         plt.close(fig)
 
     def animate(self, which: str = "all", device: str = "cpu"):
-        # Per-experiment animation entry point. The heavy A/C/D rendering lives in flow_viz,
+        # Per-experiment animation entry point. The heavy A/C rendering lives in flow_viz,
         # which is Experiment-driven and writes into self.output_dir. Imported lazily so a
-        # run without animation never pays the matplotlib/scipy import cost.
+        # run without animation never pays the matplotlib import cost.
         from . import flow_viz
-        # View D (radial shell) assumes a single isotropic Gaussian, so it's
-        # meaningless for a mixture; drop it when the target is a mixture.
-        if isinstance(self.target, GaussianMixtureTarget):
-            if which == "d":
-                return
-            if which == "all":
-                which = "ac"
         flow_viz.render_all(self, which=which, device=device, record=self.flow_record)
 
 @dataclass
@@ -277,7 +263,25 @@ class Blob(Sampler):
 
 @dataclass
 class MollMetric(Sampler):
-    pass
+    epsilon: float      # mollifier variance (same convention as Blob)
+    n_samples: int = 1  # MC samples for the outer convolution
+
+    def _u(self, Y: torch.Tensor, X: torch.Tensor, G: torch.Tensor) -> torch.Tensor:
+        # Inner field u(y) = -[grad(phi*rho) + phi*(gradU rho)] / (phi*rho)
+        diff = Y.unsqueeze(1) - X.unsqueeze(0)
+        w = torch.softmax(-diff.pow(2).sum(-1) / (2 * self.epsilon), dim=1)
+        grad_log_rho = -(w.unsqueeze(-1) * diff).sum(1) / self.epsilon
+        return -(grad_log_rho + w @ G)
+
+    def step(self, X: torch.Tensor, target: Target, step_size: float, device: str = "cpu") -> torch.Tensor:
+        X = X.to(device)
+        G = target.gradient(X, device)
+        sigma = math.sqrt(self.epsilon)
+
+        v = torch.zeros_like(X)
+        for _ in range(self.n_samples):
+            v += self._u(X + sigma * torch.randn_like(X), X, G)
+        return X + step_size * v / self.n_samples
 
 @dataclass
 class Metric(ABC):
@@ -506,21 +510,21 @@ class Kernel:
 # --------------------------------------------------------------------------- factory
 
 
-def _as_mean(value: torch.Tensor | float, dimension: int) -> torch.Tensor:
+def _as_mean(value: torch.Tensor | float | int, dimension: int) -> torch.Tensor:
     # Scalar -> constant mean vector of shape (dimension,); a tensor passes through.
     if isinstance(value, torch.Tensor):
         return value
     return torch.full((dimension,), float(value))
 
 
-def _as_cov(value: torch.Tensor | float, dimension: int) -> torch.Tensor:
+def _as_cov(value: torch.Tensor | float | int, dimension: int) -> torch.Tensor:
     # Scalar -> isotropic covariance (value * I); a tensor passes through.
     if isinstance(value, torch.Tensor):
         return value
     return float(value) * torch.eye(dimension)
 
 
-def _build_sampler(sampler: str | Sampler | None, epsilon: float) -> Sampler:
+def _build_sampler(sampler: str | Sampler | None, epsilon: float, n_samples: int = 1) -> Sampler:
     if sampler is None:
         return ULA()
     if isinstance(sampler, Sampler):
@@ -532,7 +536,45 @@ def _build_sampler(sampler: str | Sampler | None, epsilon: float) -> Sampler:
         if epsilon <= 0:
             raise ValueError(f"epsilon must be positive for a blob sampler, got {epsilon!r}")
         return Blob(epsilon=epsilon)
-    raise ValueError(f"unknown sampler {sampler!r}; choose from 'ula', 'blob'")
+    if name == "mollmetric":
+        if epsilon <= 0:
+            raise ValueError(f"epsilon must be positive for a mollmetric sampler, got {epsilon!r}")
+        if n_samples < 1:
+            raise ValueError(f"n_samples must be at least 1 for a mollmetric sampler, got {n_samples!r}")
+        return MollMetric(epsilon=epsilon, n_samples=n_samples)
+    raise ValueError(f"unknown sampler {sampler!r}; choose from 'ula', 'blob', 'mollmetric'")
+
+
+def _make_experiment(
+    target: Target,
+    metric: Metric,
+    dimension: int,
+    *,
+    count: int,
+    initial: str,
+    initial_mean: torch.Tensor | float,
+    initial_cov: torch.Tensor | float,
+    steps: int,
+    step_size: float | list[float],
+    sampler: str | Sampler | None,
+    epsilon: float,
+    n_samples: int,
+    output_dir: str,
+    scale: str,
+) -> Experiment:
+    # Shared tail of the factories: everything past the target/metric, which is the
+    # only part that differs between the gaussian and mixture experiments.
+    initials = {"lognormal": LogNormalInitial, "gaussian": GaussianInitial,
+                "normal": GaussianInitial}
+    try:
+        Init = initials[initial.lower()]
+    except KeyError:
+        raise ValueError(f"unknown initial {initial!r}; choose from {sorted(initials)}")
+    init = Init(count, _as_mean(initial_mean, dimension), _as_cov(initial_cov, dimension))
+
+    return Experiment(target, init, steps, step_size, metric,
+                      _build_sampler(sampler, epsilon, n_samples), output_dir=output_dir,
+                      scale=scale)
 
 
 def gaussian_experiment(
@@ -549,24 +591,18 @@ def gaussian_experiment(
     bandwidth: torch.Tensor | float | None = None,
     sampler: str | Sampler | None = None,
     epsilon: float = 1.0,
+    n_samples: int = 1,
     output_dir: str = "Experiments",
     scale: str = "lin-log",
 ) -> Experiment:
     d = dimension
     target = GaussianTarget(_as_mean(target_mean, d), _as_cov(target_cov, d))
-
-    initials = {"lognormal": LogNormalInitial, "gaussian": GaussianInitial,
-                "normal": GaussianInitial}
-    try:
-        Init = initials[initial.lower()]
-    except KeyError:
-        raise ValueError(f"unknown initial {initial!r}; choose from {sorted(initials)}")
-    init = Init(count, _as_mean(initial_mean, d), _as_cov(initial_cov, d))
-
     metric = GaussianMMD(target, bandwidth=bandwidth)
-    return Experiment(target, init, steps, step_size, metric,
-                      _build_sampler(sampler, epsilon), output_dir=output_dir,
-                      scale=scale)
+    return _make_experiment(target, metric, d, count=count, initial=initial,
+                            initial_mean=initial_mean, initial_cov=initial_cov,
+                            steps=steps, step_size=step_size, sampler=sampler,
+                            epsilon=epsilon, n_samples=n_samples,
+                            output_dir=output_dir, scale=scale)
 
 
 def mixture_experiment(
@@ -574,7 +610,7 @@ def mixture_experiment(
     *,
     means: list[torch.Tensor | float],
     covs: list[torch.Tensor | float],
-    weights: torch.Tensor | list[float],
+    weights: torch.Tensor | list[float | int],
     count: int = 1000,
     initial: str = "lognormal",
     initial_mean: torch.Tensor | float = 0.0,
@@ -584,6 +620,7 @@ def mixture_experiment(
     bandwidth: torch.Tensor | float | None = None,
     sampler: str | Sampler | None = None,
     epsilon: float = 1.0,
+    n_samples: int = 1,
     output_dir: str = "Experiments",
     scale: str = "lin-log",
 ) -> Experiment:
@@ -593,16 +630,9 @@ def mixture_experiment(
     w = weights if isinstance(weights, torch.Tensor) \
         else torch.tensor([float(x) for x in weights])
     target = GaussianMixtureTarget(comp_means, comp_covs, w)
-
-    initials = {"lognormal": LogNormalInitial, "gaussian": GaussianInitial,
-                "normal": GaussianInitial}
-    try:
-        Init = initials[initial.lower()]
-    except KeyError:
-        raise ValueError(f"unknown initial {initial!r}; choose from {sorted(initials)}")
-    init = Init(count, _as_mean(initial_mean, d), _as_cov(initial_cov, d))
-
     metric = GaussianMixtureMMD(target, bandwidth=bandwidth)
-    return Experiment(target, init, steps, step_size, metric,
-                      _build_sampler(sampler, epsilon), output_dir=output_dir,
-                      scale=scale)
+    return _make_experiment(target, metric, d, count=count, initial=initial,
+                            initial_mean=initial_mean, initial_cov=initial_cov,
+                            steps=steps, step_size=step_size, sampler=sampler,
+                            epsilon=epsilon, n_samples=n_samples,
+                            output_dir=output_dir, scale=scale)
