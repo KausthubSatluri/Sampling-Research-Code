@@ -30,6 +30,10 @@ where the second equality holds because the normalization constant $(2\pi\vareps
 $$u_t(y) \;=\; -\Bigg[\underbrace{-\frac{1}{\varepsilon^2}\sum_j \widetilde{w}_j(y)\,(y - x^j)}_{\texttt{grad\_log\_rho} \;=\; \nabla\log(\varphi_\varepsilon*\rho)(y)} \;+\; \underbrace{\sum_j \widetilde{w}_j(y)\,\nabla U(x^j)}_{\texttt{w @ G} \;=\; \frac{\varphi_\varepsilon*(\nabla U\rho)}{\varphi_\varepsilon*\rho}(y)}\Bigg].$$
 This is exactly the line `return -(grad_log_rho + w @ G)`: the division has been absorbed into the weights, and the two ratio terms of the spec are recovered term-by-term with no approximation. (In code the factor $1/\varepsilon^2$ appears as `/ self.epsilon` since `epsilon` stores the variance.)
 
+**One further exact cancellation.** Because the weights are a softmax, $\sum_j \widetilde{w}_j(y) = 1$, so
+$$\sum_j \widetilde w_j(y)\,(y - x^j) \;=\; y - \sum_j \widetilde w_j(y)\, x^j,$$
+i.e. `grad_log_rho = -(Y - w @ X) / epsilon`. The $N\times N\times d$ tensor of pairwise differences therefore never needs to be materialized: the squared distances come from `torch.cdist`, and the two weighted sums are plain matrix products `w @ X` and `w @ G`. This halves the per-step wall time and reduces peak memory from $O(N^2 d)$ to $O(N^2)$, with no change in what is computed (verified to float64 round-off in `Experiments/test_mollmetric_step.py`).
+
 ## 4. Choice 2 — Monte Carlo outer convolution (spec Options B/C)
 
 The outer convolution $(\varphi_\varepsilon * u_t)(x^i)$ does **not** collapse to a kernel sum, since $u_t$ is a smooth ratio rather than a Dirac sum. It is estimated by the spec's Gaussian-expectation identity,

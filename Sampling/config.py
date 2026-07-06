@@ -268,9 +268,10 @@ class MollMetric(Sampler):
 
     def _u(self, Y: torch.Tensor, X: torch.Tensor, G: torch.Tensor) -> torch.Tensor:
         # Inner field u(y) = -[grad(phi*rho) + phi*(gradU rho)] / (phi*rho)
-        diff = Y.unsqueeze(1) - X.unsqueeze(0)
-        w = torch.softmax(-diff.pow(2).sum(-1) / (2 * self.epsilon), dim=1)
-        grad_log_rho = -(w.unsqueeze(-1) * diff).sum(1) / self.epsilon
+        # The softmax weights sum to 1, so sum_j w_j (y - x_j) = y - w @ X and the
+        # N^2 x d diff tensor is never materialized (mollmetric.md section 3).
+        w = torch.softmax(-torch.cdist(Y, X).pow(2) / (2 * self.epsilon), dim=1)
+        grad_log_rho = -(Y - w @ X) / self.epsilon
         return -(grad_log_rho + w @ G)
 
     def step(self, X: torch.Tensor, target: Target, step_size: float, device: str = "cpu") -> torch.Tensor:
