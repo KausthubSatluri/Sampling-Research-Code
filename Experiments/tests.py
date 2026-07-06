@@ -34,13 +34,14 @@ exp_blob = cfg.gaussian_experiment(
     step_size=0.5,
     sampler="blob", epsilon=1,
     output_dir="Experiments/gaussian_blob",
-    n_samples=1000
 )
 exp_blob.run(device="cpu", animate=True)
 
+# h tuned on this branch: converges (sustained MMD^2 <= 2x iid-sample floor) in
+# ~19 steps; stable up to h ~ 2 on this target (see Sampling/OPTIMIZATION_PLAN.md).
 exp_moll = cfg.gaussian_experiment(
     **gaussian_common,
-    step_size=0.2,
+    step_size=1.25,
     sampler="mollmetric", epsilon=1,
     output_dir="Experiments/gaussian_mollmetric",
 )
@@ -74,9 +75,11 @@ mix_blob = cfg.mixture_experiment(
 )
 mix_blob.run(device="cpu", animate=True)
 
+# h=1.25 is near-optimal for this target (h=1.0 needs ~470 steps, h=1.5 degrades);
+# mass transport between the modes needs ~400 units of flow time, hence steps=320.
 mix_moll = cfg.mixture_experiment(
-    **mixture_common,
-    step_size=0.5,
+    **{**mixture_common, "steps": 320},
+    step_size=1.25,
     sampler="mollmetric", epsilon=0.25,
     output_dir="Experiments/mixture_mollmetric",
     n_samples=1

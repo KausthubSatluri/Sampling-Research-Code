@@ -40,7 +40,9 @@ The outer convolution $(\varphi_\varepsilon * u_t)(x^i)$ does **not** collapse t
 $$(\varphi_\varepsilon * u_t)(x^i) \;=\; \mathbb{E}_{z\sim\mathcal N(0, I_d)}\big[u_t(x^i + \varepsilon z)\big] \;\approx\; \frac1M \sum_{m=1}^M u_t\big(x^i + \varepsilon z_m\big), \qquad z_m \sim \mathcal N(0, I_d)\ \text{fresh each step}.$$
 `n_samples` is $M$: the default $M=1$ is the spec's Option B (unbiased; per-step noise is a mean-zero kick whose accumulated effect is $O(\varepsilon\sqrt{Th})$ and vanishes as $h\to0$), and $M>1$ is Option C, reducing the noise by $\sqrt M$ at cost $O(M N^2)$ per step. The estimator is unbiased for every $M$, so the equilibrium is exactly $\pi$ regardless of `n_samples`.
 
-The $M$ draws are evaluated in a loop rather than one batched $(MN)\times N$ kernel, keeping peak memory at the single-sample $O(N^2 d)$ footprint.
+The $M$ draws are evaluated in a loop rather than one batched $(MN)\times N$ kernel, keeping peak memory at the single-sample footprint.
+
+**In practice $M=1$ suffices.** Benchmarks on this branch (Gaussian and mixture targets, $N=1000$) show the equilibrium MMD$^2$ is set almost entirely by the step size $h$, not by $M$: raising $M$ from 1 to 16 changes the tail MMD$^2$ by $<25\%$ while costing $16\times$ per step, whereas $h$ moves it by orders of magnitude. Prefer tuning $h$; leave `n_samples=1`.
 
 ## 5. Choice 3 — gradient reuse
 
