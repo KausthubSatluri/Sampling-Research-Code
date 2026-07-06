@@ -53,3 +53,13 @@ $\nabla U(x^j)$ appears inside $u_t$ only evaluated **at the particles**, never 
 Putting the pieces together, the implemented step is
 $$x^i_{k+1} \;=\; x^i_k \;+\; \frac{h}{M}\sum_{m=1}^M \Bigg[\frac{1}{\varepsilon^2}\sum_j \widetilde w_j(y^{i,m})\,\big(y^{i,m} - x^j_k\big) \;-\; \sum_j \widetilde w_j(y^{i,m})\,\nabla U(x^j_k)\Bigg], \qquad y^{i,m} = x^i_k + \varepsilon z_{i,m},$$
 which is forward Euler on $\dot x^i = (\varphi_\varepsilon * u_t)(x^i)$ with the softmax-stabilized weights of §3 and the Monte Carlo estimator of §4 — i.e., the specification verbatim, up to (i) the unbiased MC estimate of the outer convolution and (ii) exact cancellations that remove all unnormalized kernel evaluations.
+
+## 7. Convergence-speed knobs (opt-in schedules)
+
+Benchmarked on the `optimize-mollmetric-sampler` branch (`Experiments/benchmark.py`; targets and configs of `Experiments/tests.py`, $N=1000$, $d=2$). Convergence = MMD$^2$ sustained at or below $2\times$ the p95 of the i.i.d.-sample noise floor.
+
+**Step size dominates everything.** The equilibrium error scales with $h$ but so does progress per step; on both test targets the best fixed $h \approx 1.25$ ($h \gtrsim 2$ near equilibrium degrades quality; $h = 2.5$ diverges on the mixture). The old defaults ($h=0.2$–$0.5$) were far too small — they made the sampler look both slow *and* unconverged.
+
+**Step-size warmup (helps on multimodal targets).** Instability bites near equilibrium, not during transport, so `Experiment(warmup_size=2.0, warmup_steps=100)` runs the flow at $h=2$ while mass moves between modes and drops to $h=1.25$ afterwards: median steps-to-converge on the mixture falls from ~222 to ~156 (8 seeds, worst 252, no divergence).
+
+**$\varepsilon$-annealing (implemented, but no help on the tested targets).** `MollMetric(epsilon_start=..., anneal_time=T)` decays the mollifier variance geometrically from `epsilon_start` to `epsilon` over the first $T$ units of flow time, recovering the fixed-$\varepsilon$ flow exactly once $t \ge T$ (and exactly everywhere when disabled, the default). Hypothesis was that a wide early kernel couples distant modes; measured on the 3-mode mixture it is a wash or slightly worse than the plain flow at every $(\varepsilon_0, T)$ tried — inter-mode transport there is not kernel-locality-limited. Kept as an opt-in for targets where it may matter; not a default.

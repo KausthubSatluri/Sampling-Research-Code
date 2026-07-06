@@ -1,5 +1,20 @@
 # MollMetric Optimization Plan
 
+> **Status: executed (W1–W4 complete, W5 not needed at current N).**
+> Final benchmark (`Experiments/bench_results/final.json`, 3 seeds, same
+> protocol as §1):
+>
+> | run | steps→conv | wall→conv | final MMD² |
+> |---|---|---|---|
+> | gauss/MollMetric (h=1.25) | **19** (was never) | **0.027 s** | 2.0e-6 |
+> | gauss/Blob (reference) | 49 | 0.084 s | 1.3e-5 |
+> | mix/MollMetric (h=1.25, warmup 2.0×100) | **173** (was never) | **0.31 s** | 1.1e-3 |
+> | mix/ULA & mix/Blob (references) | never | — | 1.8e-2 / 5.9e-2 |
+>
+> Acceptance criteria §5: all met. W4 finding: ε-annealing implemented but a
+> wash on the mixture (kept opt-in, documented in `mollmetric.md` §7); the win
+> came from the step-size warmup instead. Details per workstream below.
+
 Branch: `optimize-mollmetric-sampler`. Goal: make the `MollMetric` sampler
 (`Sampling/config.py`) reach good convergence in little time — both **compute
 time** (wall-clock seconds of `sampler.step`) and **program time** (number of

@@ -75,11 +75,14 @@ mix_blob = cfg.mixture_experiment(
 )
 mix_blob.run(device="cpu", animate=True)
 
-# h=1.25 is near-optimal for this target (h=1.0 needs ~470 steps, h=1.5 degrades);
-# mass transport between the modes needs ~400 units of flow time, hence steps=320.
+# Tuned on the optimize-mollmetric-sampler branch: h=1.25 is near-optimal at
+# equilibrium (h=1.5 degrades there), but a warmup of h=2.0 for the first 100 steps
+# speeds up inter-mode mass transport (~30% fewer steps to converge; h=2.5 diverges,
+# so 2.0 is the ceiling). Median convergence ~156 steps over 8 seeds, worst ~252.
 mix_moll = cfg.mixture_experiment(
-    **{**mixture_common, "steps": 320},
+    **{**mixture_common, "steps": 260},
     step_size=1.25,
+    warmup_size=2.0, warmup_steps=100,
     sampler="mollmetric", epsilon=0.25,
     output_dir="Experiments/mixture_mollmetric",
     n_samples=1

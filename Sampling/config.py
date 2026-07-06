@@ -96,6 +96,11 @@ class Experiment:
     output_dir: str = "Experiments"  # figures/animations for this experiment land here
     # Axis scaling for mmd_over_time.png: "<yscale>-<xscale>", each "log" or "lin".
     scale: str = "lin-log"
+    # Opt-in step-size warmup: use warmup_size for the first warmup_steps steps, then
+    # step_size. Large early steps speed up mass transport on multimodal targets where
+    # instability only bites near equilibrium (see Sampling/OPTIMIZATION_PLAN.md W4).
+    warmup_size: float | None = None
+    warmup_steps: int = 0
 
     # Derived in post init
     particle_count: int = field(init=False)
@@ -128,6 +133,7 @@ class Experiment:
         After optimization completes, self.step_times holds per-step sampler wall times
         (seconds) from this call, stored as a plain list of floats.
         """
+        self.sampler.reset()  # stateful samplers (annealing clocks) start fresh per run
         X = self.initial.sample(device)
 
         # Optional thin-projection capture for the animation: coords 0 & 1 of every
@@ -145,8 +151,10 @@ class Experiment:
         metric_history = []
         step_times = []
         for step in range(self.steps):
+            h = self.warmup_size if (self.warmup_size is not None
+                                     and step < self.warmup_steps) else step_size
             t0 = time.perf_counter()
-            X = self.sampler.step(X, self.target, step_size, device)
+            X = self.sampler.step(X, self.target, h, device)
             step_times.append(time.perf_counter() - t0)
             if capture:
                 c0.append(snap(X[:, 0]))
@@ -208,7 +216,14 @@ class Experiment:
         fig, ax = plt.subplots(figsize=(8, 5))
         all_metrics = []
         for step_size, recorded_steps, metric_history in runs:
-            time_axis = np.array(recorded_steps) * step_size
+            steps_arr = np.array(recorded_steps)
+            if self.warmup_size is not None and self.warmup_steps > 0:
+                # Flow time under warmup: warmup_size for the first warmup_steps
+                # steps, step_size after — keeps the time axis honest.
+                time_axis = (self.warmup_size * np.minimum(steps_arr, self.warmup_steps)
+                             + step_size * np.maximum(steps_arr - self.warmup_steps, 0))
+            else:
+                time_axis = steps_arr * step_size
             start, end = metric_history[0], metric_history[-1]
             label = f"step_size = {step_size} (start {start:.2e}, end {end:.2e})"
             line, = ax.plot(time_axis, metric_history, linewidth=1.2, label=label)
@@ -254,6 +269,11 @@ class Sampler(ABC):
     def step(self, X: torch.Tensor, target: Target, step_size: float, device: str = "cpu") -> torch.Tensor:
         pass
 
+    def reset(self) -> None:
+        # Called at the start of each optimize() run so stateful samplers (e.g. an
+        # annealing schedule's clock) start fresh; stateless samplers ignore it.
+        pass
+
 @dataclass
 class ULA(Sampler):
     def step(self, X: torch.Tensor, target: Target, step_size: float, device: str = "cpu") -> torch.Tensor:
@@ -284,23 +304,48 @@ class Blob(Sampler):
 class MollMetric(Sampler):
     epsilon: float      # mollifier variance (same convention as Blob)
     n_samples: int = 1  # MC samples for the outer convolution
+    # Opt-in epsilon annealing (mollmetric.md section 7): start the mollifier variance
+    # at epsilon_start and decay it geometrically to epsilon over the first anneal_time
+    # units of flow time (accumulated step_size). A wide early kernel couples distant
+    # modes, speeding up mass transport on multimodal targets. None disables annealing,
+    # recovering the fixed-epsilon flow exactly.
+    epsilon_start: float | None = None
+    anneal_time: float = 0.0
+    _flow_time: float = field(default=0.0, init=False)
 
-    def _u(self, Y: torch.Tensor, X: torch.Tensor, G: torch.Tensor) -> torch.Tensor:
+    def __post_init__(self):
+        if self.epsilon_start is not None and self.epsilon_start <= 0:
+            raise ValueError(f"epsilon_start must be positive, got {self.epsilon_start!r}")
+
+    def reset(self) -> None:
+        self._flow_time = 0.0
+
+    def _current_epsilon(self) -> float:
+        if self.epsilon_start is None or self.anneal_time <= 0:
+            return self.epsilon
+        frac = max(0.0, 1.0 - self._flow_time / self.anneal_time)
+        return self.epsilon * (self.epsilon_start / self.epsilon) ** frac
+
+    def _u(self, Y: torch.Tensor, X: torch.Tensor, G: torch.Tensor,
+           epsilon: float | None = None) -> torch.Tensor:
         # Inner field u(y) = -[grad(phi*rho) + phi*(gradU rho)] / (phi*rho)
         # The softmax weights sum to 1, so sum_j w_j (y - x_j) = y - w @ X and the
         # N^2 x d diff tensor is never materialized (mollmetric.md section 3).
-        w = torch.softmax(-torch.cdist(Y, X).pow(2) / (2 * self.epsilon), dim=1)
-        grad_log_rho = -(Y - w @ X) / self.epsilon
+        eps = self.epsilon if epsilon is None else epsilon
+        w = torch.softmax(-torch.cdist(Y, X).pow(2) / (2 * eps), dim=1)
+        grad_log_rho = -(Y - w @ X) / eps
         return -(grad_log_rho + w @ G)
 
     def step(self, X: torch.Tensor, target: Target, step_size: float, device: str = "cpu") -> torch.Tensor:
         X = X.to(device)
         G = target.gradient(X, device)
-        sigma = math.sqrt(self.epsilon)
+        eps = self._current_epsilon()
+        sigma = math.sqrt(eps)
 
         v = torch.zeros_like(X)
         for _ in range(self.n_samples):
-            v += self._u(X + sigma * torch.randn_like(X), X, G)
+            v += self._u(X + sigma * torch.randn_like(X), X, G, eps)
+        self._flow_time += step_size
         return X + step_size * v / self.n_samples
 
 @dataclass
@@ -581,6 +626,8 @@ def _make_experiment(
     n_samples: int,
     output_dir: str,
     scale: str,
+    warmup_size: float | None = None,
+    warmup_steps: int = 0,
 ) -> Experiment:
     # Shared tail of the factories: everything past the target/metric, which is the
     # only part that differs between the gaussian and mixture experiments.
@@ -594,7 +641,7 @@ def _make_experiment(
 
     return Experiment(target, init, steps, step_size, metric,
                       _build_sampler(sampler, epsilon, n_samples), output_dir=output_dir,
-                      scale=scale)
+                      scale=scale, warmup_size=warmup_size, warmup_steps=warmup_steps)
 
 
 def gaussian_experiment(
@@ -614,6 +661,8 @@ def gaussian_experiment(
     n_samples: int = 1,
     output_dir: str = "Experiments",
     scale: str = "lin-log",
+    warmup_size: float | None = None,
+    warmup_steps: int = 0,
 ) -> Experiment:
     d = dimension
     target = GaussianTarget(_as_mean(target_mean, d), _as_cov(target_cov, d))
@@ -622,7 +671,8 @@ def gaussian_experiment(
                             initial_mean=initial_mean, initial_cov=initial_cov,
                             steps=steps, step_size=step_size, sampler=sampler,
                             epsilon=epsilon, n_samples=n_samples,
-                            output_dir=output_dir, scale=scale)
+                            output_dir=output_dir, scale=scale,
+                            warmup_size=warmup_size, warmup_steps=warmup_steps)
 
 
 def mixture_experiment(
@@ -643,6 +693,8 @@ def mixture_experiment(
     n_samples: int = 1,
     output_dir: str = "Experiments",
     scale: str = "lin-log",
+    warmup_size: float | None = None,
+    warmup_steps: int = 0,
 ) -> Experiment:
     d = dimension
     comp_means = [_as_mean(m, d) for m in means]
@@ -655,4 +707,5 @@ def mixture_experiment(
                             initial_mean=initial_mean, initial_cov=initial_cov,
                             steps=steps, step_size=step_size, sampler=sampler,
                             epsilon=epsilon, n_samples=n_samples,
-                            output_dir=output_dir, scale=scale)
+                            output_dir=output_dir, scale=scale,
+                            warmup_size=warmup_size, warmup_steps=warmup_steps)

@@ -47,9 +47,12 @@ def sample_target(target, n, generator=None):
 
 
 def noise_floor(exp, n):
+    # Seeded so every benchmark of the same (target, metric, N) sees the same
+    # threshold -- otherwise cross-run comparisons use different goalposts.
+    gen = torch.Generator().manual_seed(99)
     vals = []
     for _ in range(FLOOR_DRAWS):
-        X = sample_target(exp.target, n)
+        X = sample_target(exp.target, n, generator=gen)
         vals.append(exp.metric.distance(X).item())
     t = torch.tensor(vals)
     return t.median().item(), t.quantile(0.95).item()
@@ -58,12 +61,15 @@ def noise_floor(exp, n):
 def run_one(exp, step_size, seed):
     """One seeded run; returns per-step sampler wall time and MMD^2 history."""
     torch.manual_seed(seed)
+    exp.sampler.reset()  # stateful samplers (annealing clocks) start fresh per repeat
     X = exp.initial.sample("cpu")
     mmd0 = exp.metric.distance(X).item()
     step_times, mmd = [], []
-    for _ in range(exp.steps):
+    for step in range(exp.steps):
+        h = exp.warmup_size if (exp.warmup_size is not None
+                                and step < exp.warmup_steps) else step_size
         t0 = time.perf_counter()
-        X = exp.sampler.step(X, exp.target, step_size, "cpu")
+        X = exp.sampler.step(X, exp.target, h, "cpu")
         step_times.append(time.perf_counter() - t0)
         mmd.append(exp.metric.distance(X).item())
     return mmd0, step_times, mmd
@@ -81,6 +87,14 @@ def convergence_step(mmd, thresh):
     return k
 
 
+def flow_time(exp, k, step_size):
+    """Flow time after k steps, accounting for an optional warmup phase."""
+    if exp.warmup_size is not None and exp.warmup_steps > 0:
+        return (exp.warmup_size * min(k, exp.warmup_steps)
+                + step_size * max(k - exp.warmup_steps, 0))
+    return k * step_size
+
+
 def bench(name, exp, step_size, repeats):
     floor_med, floor_p95 = noise_floor(exp, exp.initial.count)
     thresh = THRESH_MULT * floor_p95
@@ -94,7 +108,7 @@ def bench(name, exp, step_size, repeats):
             "mmd_final": mmd[-1],
             "steps_to_converge": k,
             "wall_s_to_converge": sum(times[:k]) if k else None,
-            "flow_time_to_converge": k * step_size if k else None,
+            "flow_time_to_converge": flow_time(exp, k, step_size) if k else None,
             "wall_s_total": sum(times),
             "ms_per_step": 1e3 * sum(times) / len(times),
         })
@@ -124,10 +138,13 @@ def build_experiments():
     return [
         ("gauss/ula", cfg.gaussian_experiment(**gauss, step_size=1.0, sampler="ula"), 1.0),
         ("gauss/blob", cfg.gaussian_experiment(**gauss, step_size=0.5, sampler="blob", epsilon=1.0), 0.5),
-        ("gauss/mollmetric", cfg.gaussian_experiment(**gauss, step_size=0.2, sampler="mollmetric", epsilon=1.0), 0.2),
+        # MollMetric entries mirror the tuned tests.py configs (branch W2/W4).
+        ("gauss/mollmetric", cfg.gaussian_experiment(**gauss, step_size=1.25, sampler="mollmetric", epsilon=1.0), 1.25),
         ("mix/ula", cfg.mixture_experiment(**mix, step_size=0.5, sampler="ula"), 0.5),
         ("mix/blob", cfg.mixture_experiment(**mix, step_size=0.5, sampler="blob", epsilon=0.25), 0.5),
-        ("mix/mollmetric", cfg.mixture_experiment(**mix, step_size=0.5, sampler="mollmetric", epsilon=0.25), 0.5),
+        ("mix/mollmetric", cfg.mixture_experiment(**{**mix, "steps": 260}, step_size=1.25,
+                                                  warmup_size=2.0, warmup_steps=100,
+                                                  sampler="mollmetric", epsilon=0.25), 1.25),
     ]
 
 
