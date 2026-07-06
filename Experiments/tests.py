@@ -55,12 +55,13 @@ mixture_common: dict[str, Any] = dict(
     covs=[1.0, 1.0, 1.0],
     weights=torch.tensor([0.5, 0.1, 0.4]),
     initial="lognormal", initial_mean=0.0, initial_cov=4.0,
-    count=1000, steps=200,
+    count=1000,
     scale="lin-lin",
 )
 
 mix_ula = cfg.mixture_experiment(
     **mixture_common,
+    steps=200,
     step_size=0.5,
     sampler="ula",
     output_dir="Experiments/mixture",
@@ -69,6 +70,7 @@ mix_ula.run(device="cpu", animate=True)
 
 mix_blob = cfg.mixture_experiment(
     **mixture_common,
+    steps=200,
     step_size=0.5,
     sampler="blob", epsilon=0.25,
     output_dir="Experiments/mixture_blob",
@@ -80,7 +82,8 @@ mix_blob.run(device="cpu", animate=True)
 # speeds up inter-mode mass transport (~30% fewer steps to converge; h=2.5 diverges,
 # so 2.0 is the ceiling). Median convergence ~156 steps over 8 seeds, worst ~252.
 mix_moll = cfg.mixture_experiment(
-    **{**mixture_common, "steps": 260},
+    **mixture_common,
+    steps=260,
     step_size=1.25,
     warmup_size=2.0, warmup_steps=100,
     sampler="mollmetric", epsilon=0.25,

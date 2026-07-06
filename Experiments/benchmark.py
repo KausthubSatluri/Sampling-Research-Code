@@ -20,6 +20,7 @@ import time
 import json
 import argparse
 from pathlib import Path
+from typing import Any
 
 sys.path.append(str(Path(__file__).parent.parent))
 
@@ -126,23 +127,25 @@ def bench(name, exp, step_size, repeats):
 
 def build_experiments():
     d = 2
-    gauss = dict(dimension=d, target_mean=5.0, target_cov=10.0,
-                 initial="lognormal", initial_mean=0.0, initial_cov=1.0,
-                 count=1000, steps=100, output_dir="Experiments/bench_tmp")
-    mix = dict(dimension=d,
-               means=[torch.full((d,), -4.0), torch.full((d,), 4.0),
-                      torch.full((d,), 0.0)],
-               covs=[1.0, 1.0, 1.0], weights=torch.tensor([0.5, 0.1, 0.4]),
-               initial="lognormal", initial_mean=0.0, initial_cov=4.0,
-               count=1000, steps=200, output_dir="Experiments/bench_tmp")
+    gauss: dict[str, Any] = dict(
+        dimension=d, target_mean=5.0, target_cov=10.0,
+        initial="lognormal", initial_mean=0.0, initial_cov=1.0,
+        count=1000, steps=100, output_dir="Experiments/bench_tmp")
+    mix: dict[str, Any] = dict(
+        dimension=d,
+        means=[torch.full((d,), -4.0), torch.full((d,), 4.0),
+               torch.full((d,), 0.0)],
+        covs=[1.0, 1.0, 1.0], weights=torch.tensor([0.5, 0.1, 0.4]),
+        initial="lognormal", initial_mean=0.0, initial_cov=4.0,
+        count=1000, output_dir="Experiments/bench_tmp")
     return [
         ("gauss/ula", cfg.gaussian_experiment(**gauss, step_size=1.0, sampler="ula"), 1.0),
         ("gauss/blob", cfg.gaussian_experiment(**gauss, step_size=0.5, sampler="blob", epsilon=1.0), 0.5),
         # MollMetric entries mirror the tuned tests.py configs (branch W2/W4).
         ("gauss/mollmetric", cfg.gaussian_experiment(**gauss, step_size=1.25, sampler="mollmetric", epsilon=1.0), 1.25),
-        ("mix/ula", cfg.mixture_experiment(**mix, step_size=0.5, sampler="ula"), 0.5),
-        ("mix/blob", cfg.mixture_experiment(**mix, step_size=0.5, sampler="blob", epsilon=0.25), 0.5),
-        ("mix/mollmetric", cfg.mixture_experiment(**{**mix, "steps": 260}, step_size=1.25,
+        ("mix/ula", cfg.mixture_experiment(**mix, steps=200, step_size=0.5, sampler="ula"), 0.5),
+        ("mix/blob", cfg.mixture_experiment(**mix, steps=200, step_size=0.5, sampler="blob", epsilon=0.25), 0.5),
+        ("mix/mollmetric", cfg.mixture_experiment(**mix, steps=260, step_size=1.25,
                                                   warmup_size=2.0, warmup_steps=100,
                                                   sampler="mollmetric", epsilon=0.25), 1.25),
     ]
