@@ -15,9 +15,9 @@ d = 2
 
 gaussian_common: dict[str, Any] = dict(
     dimension=d,
-    target_mean=5.0, target_cov=10.0,
+    target_mean=0.0, target_cov=10.0,
     initial="lognormal", initial_mean=0.0, initial_cov=1.0,
-    count=1000, steps=100,
+    count=10000, steps=100,
     scale="lin-lin",
 )
 
@@ -27,15 +27,15 @@ exp_ula = cfg.gaussian_experiment(
     sampler="ula",
     output_dir="Experiments/gaussian",
 )
-exp_ula.run(device="cpu", animate=True)
+#exp_ula.run(device="cpu", animate=True)
 
 exp_blob = cfg.gaussian_experiment(
     **gaussian_common,
-    step_size=0.5,
+    step_size=1.25,
     sampler="blob", epsilon=1,
     output_dir="Experiments/gaussian_blob",
 )
-exp_blob.run(device="cpu", animate=True)
+#exp_blob.run(device="cpu", animate=True)
 
 # h tuned on this branch: converges (sustained MMD^2 <= 2x iid-sample floor) in
 # ~19 steps; stable up to h ~ 2 on this target (see Sampling/OPTIMIZATION_PLAN.md).
@@ -45,7 +45,29 @@ exp_moll = cfg.gaussian_experiment(
     sampler="mollmetric", epsilon=1,
     output_dir="Experiments/gaussian_mollmetric",
 )
-exp_moll.run(device="cpu", animate=True)
+#exp_moll.run(device="cpu", animate=True)
+
+### MollMetric integrator variants: same flow, different quadrature for the outer ###
+### convolution E_z[u(X + sigma z)]. n_samples is total draws for MC/Sobol and     ###
+### nodes per dimension for GH (so gh with n_samples=5 uses 5**d = 25 nodes here). ###
+
+exp_moll_gh = cfg.gaussian_experiment(
+    **gaussian_common,
+    step_size=1.25,
+    sampler="mollmetric", epsilon=1,
+    integrator="gh", n_samples=5,
+    output_dir="Experiments/gaussian_mollmetric_gh",
+)
+#exp_moll_gh.run(device="cpu", animate=True)
+
+exp_moll_sobol = cfg.gaussian_experiment(
+    **gaussian_common,
+    step_size=1.25,
+    sampler="mollmetric", epsilon=1,
+    integrator="sobol", n_samples=64,
+    output_dir="Experiments/gaussian_mollmetric_sobol",
+)
+#exp_moll_sobol.run(device="cpu", animate=True)
 
 ### Gaussian mixture target: same target and log-normal initial across all three samplers ###
 
@@ -55,42 +77,53 @@ mixture_common: dict[str, Any] = dict(
     covs=[1.0, 1.0, 1.0],
     weights=torch.tensor([0.5, 0.1, 0.4]),
     initial="lognormal", initial_mean=0.0, initial_cov=4.0,
-    count=1000,
+    count=10000,
     scale="lin-lin",
+    steps=500
 )
 
 mix_ula = cfg.mixture_experiment(
     **mixture_common,
-    steps=200,
-    step_size=0.5,
+    step_size=1.25,
     sampler="ula",
     output_dir="Experiments/mixture",
 )
-mix_ula.run(device="cpu", animate=True)
+#mix_ula.run(device="cpu", animate=True)
 
 mix_blob = cfg.mixture_experiment(
     **mixture_common,
-    steps=200,
     step_size=0.5,
     sampler="blob", epsilon=0.25,
     output_dir="Experiments/mixture_blob",
 )
 mix_blob.run(device="cpu", animate=True)
 
-# Tuned on the optimize-mollmetric-sampler branch: h=1.25 is near-optimal at
-# equilibrium (h=1.5 degrades there), but a warmup of h=2.0 for the first 100 steps
-# speeds up inter-mode mass transport (~30% fewer steps to converge; h=2.5 diverges,
-# so 2.0 is the ceiling). Median convergence ~156 steps over 8 seeds, worst ~252.
 mix_moll = cfg.mixture_experiment(
     **mixture_common,
-    steps=260,
     step_size=1.25,
-    warmup_size=2.0, warmup_steps=100,
-    sampler="mollmetric", epsilon=0.25,
+    sampler="mollmetric", epsilon=1,
     output_dir="Experiments/mixture_mollmetric",
-    n_samples=1
+    n_samples=1000
 )
-mix_moll.run(device="cpu", animate=True)
+#mix_moll.run(device="cpu", animate=True)
+
+mix_moll_gh = cfg.mixture_experiment(
+    **mixture_common,
+    step_size=0.5,
+    sampler="mollmetric", epsilon=0.25,
+    integrator="gh", n_samples=5,
+    output_dir="Experiments/mixture_mollmetric_gh",
+)
+mix_moll_gh.run(device="cpu", animate=True)
+
+mix_moll_sobol = cfg.mixture_experiment(
+    **mixture_common,
+    step_size=1.25,
+    sampler="mollmetric", epsilon=1,
+    integrator="sobol", n_samples=64,
+    output_dir="Experiments/mixture_mollmetric_sobol",
+)
+#mix_moll_sobol.run(device="cpu", animate=True)
 
 # Opt-in cleanup: remove plots left behind by experiments no longer defined above.
 cfg.prune_orphan_plots()
