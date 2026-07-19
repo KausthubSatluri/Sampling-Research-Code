@@ -1,0 +1,1 @@
+{"root":["./src/app.tsx","./src/api.ts","./src/main.tsx","./src/plotly.d.ts","./src/components/chart.tsx","./src/components/comparechart.tsx","./src/components/jobpanel.tsx","./src/components/rundetail.tsx","./src/components/runstable.tsx","./src/pages/experiments.tsx","./src/pages/newrun.tsx"],"version":"5.9.3"}

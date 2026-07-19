@@ -7,7 +7,7 @@ from .initials import GaussianInitial, LogNormalInitial
 from .metrics import Metric, GaussianMMD, GaussianMixtureMMD
 from .samplers import Sampler, ULA, Blob, MollMetric
 from .integrators import (Integrator, MonteCarloIntegrator, GaussHermiteIntegrator,
-                          SobolIntegrator)
+                          SobolIntegrator, AutoIntegrator)
 from .experiment import Experiment
 
 
@@ -24,7 +24,7 @@ def _as_cov(value: torch.Tensor | float | int, dimension: int) -> torch.Tensor:
 
 
 def _build_integrator(integrator: str | Integrator | None, n_samples: int) -> Integrator | None:
-    # n_samples doubles as the rule's size: total draws for MC/Sobol, nodes per dim for GH
+    # n_samples is total draws for MC and points per dimension for GH/Sobol/Auto.
     if integrator is None or isinstance(integrator, Integrator):
         return integrator
     name = integrator.lower()
@@ -34,7 +34,11 @@ def _build_integrator(integrator: str | Integrator | None, n_samples: int) -> In
         return GaussHermiteIntegrator(n_nodes=n_samples)
     if name in ("sobol", "qmc"):
         return SobolIntegrator(n_samples=n_samples)
-    raise ValueError(f"unknown integrator {integrator!r}; choose from 'mc', 'gh', 'sobol'")
+    if name in ("auto", "automatic"):
+        return AutoIntegrator(n_samples=n_samples)
+    raise ValueError(
+        f"unknown integrator {integrator!r}; choose from 'mc', 'gh', 'sobol', 'auto'"
+    )
 
 
 def _build_sampler(sampler: str | Sampler | None, epsilon: float, n_samples: int = 1,

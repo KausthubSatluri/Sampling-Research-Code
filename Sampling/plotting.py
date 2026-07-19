@@ -47,6 +47,9 @@ def prune_orphan_plots(experiments: list["Experiment"] | None = None) -> None:
         hits = [f for f in filenames if f in PLOT_ARTIFACTS]
         if not hits:
             continue
+        # run.json rides along with an orphaned dir's plots but never triggers pruning
+        if "run.json" in filenames:
+            hits.append("run.json")
 
         for name in hits:
             os.remove(os.path.join(dirpath, name))

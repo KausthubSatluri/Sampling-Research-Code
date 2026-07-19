@@ -1,0 +1,221 @@
+{
+  "metadata": {
+    "integrand": "MollMetric._u",
+    "dtype": "float64",
+    "gh_nodes_per_dimension": 3,
+    "sobol_scrambles": 64,
+    "base_seed": 20260719,
+    "cloud": "centered finite N(0,I) draw plus deterministic shift",
+    "target_gradient": "G=X (standard Gaussian target)",
+    "epsilon_formula": "epsilon=0.5*d",
+    "exact_identity": "E_{I,Z}[u(X_I+sqrt(epsilon)Z)]=-mean(G)",
+    "runtime_seconds": 12.126982999965549
+  },
+  "rows": [
+    {
+      "dimension": 1,
+      "evaluations": 3,
+      "n_particles": 12,
+      "epsilon": 0.5,
+      "exact_vector": [
+        -0.5841470984807896
+      ],
+      "gh_relative_l2_error": 0.003629521538660815,
+      "sobol": {
+        "median_relative_l2_error": 0.1354962980367928,
+        "q10_relative_l2_error": 0.03146011869355035,
+        "q90_relative_l2_error": 0.28740293695042624
+      },
+      "winner": "gh"
+    },
+    {
+      "dimension": 2,
+      "evaluations": 9,
+      "n_particles": 12,
+      "epsilon": 1.0,
+      "exact_vector": [
+        -0.5841470984807898,
+        -0.5909297426825681
+      ],
+      "gh_relative_l2_error": 0.0014685240454834062,
+      "sobol": {
+        "median_relative_l2_error": 0.09160153336798979,
+        "q10_relative_l2_error": 0.024366560561306465,
+        "q90_relative_l2_error": 0.18557477546426446
+      },
+      "winner": "gh"
+    },
+    {
+      "dimension": 3,
+      "evaluations": 27,
+      "n_particles": 12,
+      "epsilon": 1.5,
+      "exact_vector": [
+        -0.5841470984807897,
+        -0.590929742682568,
+        -0.5141120008059867
+      ],
+      "gh_relative_l2_error": 0.0019070305050127208,
+      "sobol": {
+        "median_relative_l2_error": 0.028861489249578126,
+        "q10_relative_l2_error": 0.016177736683203107,
+        "q90_relative_l2_error": 0.043013383416824175
+      },
+      "winner": "gh"
+    },
+    {
+      "dimension": 4,
+      "evaluations": 81,
+      "n_particles": 12,
+      "epsilon": 2.0,
+      "exact_vector": [
+        -0.5841470984807897,
+        -0.590929742682568,
+        -0.5141120008059866,
+        -0.42431975046920717
+      ],
+      "gh_relative_l2_error": 0.005901467703956844,
+      "sobol": {
+        "median_relative_l2_error": 0.01645119682015783,
+        "q10_relative_l2_error": 0.009532708814802107,
+        "q90_relative_l2_error": 0.024368109176546776
+      },
+      "winner": "gh"
+    },
+    {
+      "dimension": 5,
+      "evaluations": 243,
+      "n_particles": 12,
+      "epsilon": 2.5,
+      "exact_vector": [
+        -0.5841470984807897,
+        -0.5909297426825681,
+        -0.5141120008059867,
+        -0.4243197504692073,
+        -0.4041075725336862
+      ],
+      "gh_relative_l2_error": 0.0014098000832765737,
+      "sobol": {
+        "median_relative_l2_error": 0.006002236860509387,
+        "q10_relative_l2_error": 0.004177420789678947,
+        "q90_relative_l2_error": 0.008915088707497628
+      },
+      "winner": "gh"
+    },
+    {
+      "dimension": 6,
+      "evaluations": 729,
+      "n_particles": 12,
+      "epsilon": 3.0,
+      "exact_vector": [
+        -0.5841470984807897,
+        -0.5909297426825681,
+        -0.5141120008059867,
+        -0.42431975046920717,
+        -0.4041075725336862,
+        -0.47205845018010734
+      ],
+      "gh_relative_l2_error": 0.0023803598713317132,
+      "sobol": {
+        "median_relative_l2_error": 0.0028952989428739106,
+        "q10_relative_l2_error": 0.001799174608412997,
+        "q90_relative_l2_error": 0.004352290244362858
+      },
+      "winner": "gh"
+    },
+    {
+      "dimension": 7,
+      "evaluations": 2187,
+      "n_particles": 12,
+      "epsilon": 3.5,
+      "exact_vector": [
+        -0.5841470984807897,
+        -0.5909297426825683,
+        -0.5141120008059867,
+        -0.4243197504692071,
+        -0.4041075725336862,
+        -0.47205845018010745,
+        -0.5656986598718788
+      ],
+      "gh_relative_l2_error": 0.0008469344664059245,
+      "sobol": {
+        "median_relative_l2_error": 0.0007664268125522412,
+        "q10_relative_l2_error": 0.0005398275251087989,
+        "q90_relative_l2_error": 0.0010998876847170228
+      },
+      "winner": "sobol"
+    },
+    {
+      "dimension": 8,
+      "evaluations": 6561,
+      "n_particles": 12,
+      "epsilon": 4.0,
+      "exact_vector": [
+        -0.5841470984807897,
+        -0.5909297426825681,
+        -0.5141120008059867,
+        -0.42431975046920717,
+        -0.4041075725336862,
+        -0.47205845018010745,
+        -0.5656986598718791,
+        -0.5989358246623382
+      ],
+      "gh_relative_l2_error": 0.000616563301724366,
+      "sobol": {
+        "median_relative_l2_error": 0.000540592566161905,
+        "q10_relative_l2_error": 0.00037758252744587783,
+        "q90_relative_l2_error": 0.0008106006355556985
+      },
+      "winner": "sobol"
+    },
+    {
+      "dimension": 9,
+      "evaluations": 19683,
+      "n_particles": 12,
+      "epsilon": 4.5,
+      "exact_vector": [
+        -0.5841470984807896,
+        -0.5909297426825683,
+        -0.5141120008059867,
+        -0.4243197504692071,
+        -0.4041075725336862,
+        -0.47205845018010745,
+        -0.5656986598718791,
+        -0.5989358246623381,
+        -0.5412118485241757
+      ],
+      "gh_relative_l2_error": 0.00036722537774007186,
+      "sobol": {
+        "median_relative_l2_error": 0.00016703051405659339,
+        "q10_relative_l2_error": 0.00012286507904679374,
+        "q90_relative_l2_error": 0.00025554113181073537
+      },
+      "winner": "sobol"
+    },
+    {
+      "dimension": 10,
+      "evaluations": 59049,
+      "n_particles": 12,
+      "epsilon": 5.0,
+      "exact_vector": [
+        -0.5841470984807897,
+        -0.590929742682568,
+        -0.5141120008059867,
+        -0.4243197504692071,
+        -0.40410757253368607,
+        -0.4720584501801075,
+        -0.5656986598718788,
+        -0.5989358246623382,
+        -0.5412118485241756,
+        -0.44559788891106306
+      ],
+      "gh_relative_l2_error": 0.0002452796628801605,
+      "sobol": {
+        "median_relative_l2_error": 0.00011899231409290142,
+        "q10_relative_l2_error": 6.971890488398588e-05,
+        "q90_relative_l2_error": 0.00016783392877149048
+      },
+      "winner": "sobol"
+    }
+  ]
+}

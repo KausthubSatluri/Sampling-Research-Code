@@ -48,8 +48,8 @@ exp_moll = cfg.gaussian_experiment(
 #exp_moll.run(device="cpu", animate=True)
 
 ### MollMetric integrator variants: same flow, different quadrature for the outer ###
-### convolution E_z[u(X + sigma z)]. n_samples is total draws for MC/Sobol and     ###
-### nodes per dimension for GH (so gh with n_samples=5 uses 5**d = 25 nodes here). ###
+### convolution E_z[u(X + sigma z)]. n_samples is total draws for MC and points    ###
+### per dimension for GH/Sobol (so n_samples=5 uses 5**d = 25 nodes here).          ###
 
 exp_moll_gh = cfg.gaussian_experiment(
     **gaussian_common,
@@ -64,7 +64,7 @@ exp_moll_sobol = cfg.gaussian_experiment(
     **gaussian_common,
     step_size=1.25,
     sampler="mollmetric", epsilon=1,
-    integrator="sobol", n_samples=64,
+    integrator="sobol", n_samples=8,
     output_dir="Experiments/gaussian_mollmetric_sobol",
 )
 #exp_moll_sobol.run(device="cpu", animate=True)
@@ -120,7 +120,7 @@ mix_moll_sobol = cfg.mixture_experiment(
     **mixture_common,
     step_size=1.25,
     sampler="mollmetric", epsilon=1,
-    integrator="sobol", n_samples=64,
+    integrator="sobol", n_samples=8,
     output_dir="Experiments/mixture_mollmetric_sobol",
 )
 #mix_moll_sobol.run(device="cpu", animate=True)

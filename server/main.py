@@ -1,0 +1,175 @@
+"""FastAPI app: experiment browsing, background run jobs, static SPA hosting.
+
+Dev:   .venv/bin/uvicorn server.main:app --reload --port 8000  (+ vite dev on 5173)
+Daily: npm --prefix web run build, then the same uvicorn command serves everything
+       at http://localhost:8000.
+"""
+from __future__ import annotations
+import asyncio
+import json
+import sys
+from pathlib import Path
+
+from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.staticfiles import StaticFiles
+
+REPO_ROOT = Path(__file__).parent.parent
+sys.path.insert(0, str(REPO_ROOT))
+
+import torch
+from Sampling.integrators import select_auto_integrator
+
+from . import store
+from .jobs import manager
+from .prefill import manifest_to_config
+from .schemas import (MAX_INTEGRATION_NODES, DeleteRequest, JobsResponse,
+                      PrefillResponse, RunConfig, RunsResponse)
+
+app = FastAPI(title="Gradient Flow Lab API")
+app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173"],
+                   allow_methods=["*"], allow_headers=["*"])
+
+
+def _available_devices() -> list[str]:
+    devices = ["cpu"]
+    if torch.backends.mps.is_available():
+        devices.append("mps")
+    if torch.cuda.is_available():
+        devices.append("cuda")
+    return devices
+
+
+def integration_budget(integrator: str, n_samples: int, dimension: int) -> int:
+    return n_samples if integrator == "mc" else n_samples ** dimension
+
+
+# ------------------------------------------------------------------ meta
+
+@app.get("/api/meta")
+def meta(n_samples: int = 3, dimension: int = 2):
+    return {
+        "devices": _available_devices(),
+        "samplers": ["mollmetric", "blob", "ula"],
+        "integrators": ["auto", "mc", "gh", "sobol"],
+        "initials": ["lognormal", "gaussian"],
+        "scales": ["lin-lin", "lin-log", "log-lin", "log-log"],
+        "max_integration_nodes": MAX_INTEGRATION_NODES,
+        "auto_resolves_to": select_auto_integrator(max(1, n_samples), max(1, dimension)),
+        "defaults": RunConfig(name="").model_dump(),
+    }
+
+
+# ------------------------------------------------------------------ runs
+
+@app.get("/api/runs", response_model=RunsResponse)
+def list_runs():
+    summaries = store.load_summaries()
+    return {"runs": summaries, "legacy": store.legacy_dirs(summaries)}
+
+
+@app.get("/api/runs/{name}/curves")
+def run_curves(name: str):
+    m = store.load_manifest(name)
+    if m is None:
+        raise HTTPException(404, f"no run named {name!r}")
+    return {"params": m["params"], "runs": m.get("runs", [])}
+
+
+@app.get("/api/runs/{name}/prefill", response_model=PrefillResponse)
+def run_prefill(name: str):
+    m = store.load_manifest(name)
+    if m is None:
+        raise HTTPException(404, f"no run named {name!r}")
+    config, notes = manifest_to_config(name, m)
+    return {"config": config, "notes": notes}
+
+
+@app.get("/api/runs/{name}")
+def run_manifest(name: str):
+    m = store.load_manifest(name)
+    if m is None:
+        raise HTTPException(404, f"no run named {name!r}")
+    return m
+
+
+@app.delete("/api/runs")
+def delete_runs(req: DeleteRequest):
+    busy = manager.active_or_queued_names() & set(req.names)
+    if busy:
+        raise HTTPException(409, f"run(s) currently executing or queued: {sorted(busy)}")
+    return {"deleted": store.delete_runs(req.names)}
+
+
+@app.get("/api/artifacts/{name}/{filename}")
+def artifact(name: str, filename: str):
+    f = store.artifact_path(name, filename)
+    if f is None:
+        raise HTTPException(404, "no such artifact")
+    return FileResponse(f)
+
+
+# ------------------------------------------------------------------ jobs
+
+def _validate(config: RunConfig) -> RunConfig:
+    slug = store.slugify(config.name)
+    if not slug:
+        raise HTTPException(422, "give the run a name")
+    if store.name_taken(slug) or slug in manager.active_or_queued_names():
+        raise HTTPException(409, f"Experiments/{slug} already holds or will hold a run")
+    if config.device not in _available_devices():
+        raise HTTPException(422, f"device {config.device!r} not available on this machine")
+    if config.sampler == "mollmetric" and config.integrator != "mc":
+        nodes = integration_budget(config.integrator, config.n_samples, config.dimension)
+        if nodes > MAX_INTEGRATION_NODES:
+            raise HTTPException(422, f"integration requires {nodes:,} nodes, above the "
+                                     f"limit of {MAX_INTEGRATION_NODES:,}")
+    if config.target_kind == "mixture" and not config.components:
+        raise HTTPException(422, "mixture target needs at least one component")
+    return config.model_copy(update={"name": slug})
+
+
+@app.post("/api/jobs")
+def create_job(config: RunConfig):
+    job = manager.submit(_validate(config))
+    return {"id": job.id}
+
+
+@app.get("/api/jobs", response_model=JobsResponse)
+def list_jobs():
+    return manager.snapshot()
+
+
+@app.post("/api/jobs/{job_id}/cancel")
+def cancel_job(job_id: str):
+    if not manager.cancel(job_id):
+        raise HTTPException(409, "job not found or already finished")
+    return {"cancelled": job_id}
+
+
+@app.get("/api/jobs/{job_id}/events")
+async def job_events(job_id: str):
+    job = manager.get(job_id)
+    if job is None:
+        raise HTTPException(404, "no such job")
+
+    async def stream():
+        last_version = -1
+        while True:
+            if job.version != last_version:
+                last_version = job.version
+                yield f"data: {job.info().model_dump_json()}\n\n"
+                if job.status in ("done", "failed", "cancelled"):
+                    return
+            await asyncio.sleep(0.25)
+
+    return StreamingResponse(stream(), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-cache"})
+
+
+# ------------------------------------------------------------------ SPA
+
+DIST = REPO_ROOT / "web" / "dist"
+if DIST.exists():
+    app.mount("/", StaticFiles(directory=DIST, html=True), name="spa")

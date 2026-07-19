@@ -20,3 +20,7 @@ pyrefly.toml
 # Generated visualizations (regenerable by running the scripts)
 *.gif
 *.png
+
+# Web frontend
+web/node_modules/
+web/dist/

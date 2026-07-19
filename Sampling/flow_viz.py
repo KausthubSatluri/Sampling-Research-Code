@@ -260,18 +260,28 @@ def build_coord_morph(cfg, c0):
 
 # -----------------------------------------------------------------------------
 
-def render_all(experiment, which="all", device="cpu", record=None):
+def render_all(experiment, which="all", device="cpu", record=None, stage_callback=None):
     cfg = _cfg(experiment)
     print(f"[flow_viz] device={device} steps={cfg['steps']} count={cfg['count']} "
           f"dimension={cfg['dimension']} eps={cfg['eps']}")
+
+    def stage(msg):
+        if stage_callback is not None:
+            stage_callback(msg)
+
     # Reuse the trajectory captured during Experiment.run(); only re-simulate when
     # animate() is called standalone with nothing recorded yet.
     if record is not None:
         c0, c1 = record["c0"], record["c1"]
     else:
+        stage("re-simulating trajectory for animation")
         c0, c1 = run_record(experiment, cfg, device)
     if which == "all" or "a" in which:
-        print("A: 2D landscape + particle flow"); build_landscape_2d(cfg, c0, c1)
+        print("A: 2D landscape + particle flow")
+        stage("rendering 2D landscape gif (view A)")
+        build_landscape_2d(cfg, c0, c1)
     if which == "all" or "c" in which:
-        print("C: per-coordinate density morph"); build_coord_morph(cfg, c0)
+        print("C: per-coordinate density morph")
+        stage("rendering coordinate morph gif (view C)")
+        build_coord_morph(cfg, c0)
     print("done")
