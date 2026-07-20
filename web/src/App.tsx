@@ -3,6 +3,17 @@ import { NavLink, Navigate, Route, Routes } from "react-router-dom";
 import { api } from "./api";
 import Experiments from "./pages/Experiments";
 import NewRun from "./pages/NewRun";
+import Sweeps from "./pages/Sweeps";
+import NewSweep from "./pages/NewSweep";
+import SweepDetail from "./pages/SweepDetail";
+
+const GridIcon = () => (
+  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+       strokeWidth="2" strokeLinecap="round">
+    <rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" />
+    <rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" />
+  </svg>
+);
 
 const SpiralIcon = () => (
   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#16110d"
@@ -53,12 +64,16 @@ export default function App() {
           <span className="spacer" />
           {activeJobs > 0 && <span className="badge">{activeJobs}</span>}
         </NavLink>
+        <NavLink to="/sweeps"><GridIcon />Sweeps</NavLink>
         <div className="foot">gradient flows · local</div>
       </nav>
       <main className="main">
         <Routes>
           <Route path="/experiments" element={<Experiments />} />
           <Route path="/new" element={<NewRun />} />
+          <Route path="/sweeps" element={<Sweeps />} />
+          <Route path="/sweeps/new" element={<NewSweep />} />
+          <Route path="/sweeps/:slug" element={<SweepDetail />} />
           <Route path="*" element={<Navigate to="/experiments" replace />} />
         </Routes>
       </main>

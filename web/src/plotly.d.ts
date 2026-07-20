@@ -7,6 +7,7 @@ declare module "react-plotly.js/factory" {
     config?: any;
     style?: React.CSSProperties;
     useResizeHandler?: boolean;
+    onClick?: (event: any) => void;
   }>;
   export default createPlotlyComponent;
 }

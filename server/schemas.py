@@ -64,6 +64,71 @@ class DeleteRequest(BaseModel):
     names: list[str]
 
 
+SWEEPABLE_PARAMS = ("epsilon", "step_size", "count", "steps", "n_samples", "dimension",
+                    "target_cov", "initial_cov", "warmup_size", "warmup_steps", "report")
+MAX_SWEEP_MEMBERS = 200
+
+
+class SweepAxis(BaseModel):
+    param: str
+    values: list[float] = Field(min_length=1)
+
+
+class SweepVariant(BaseModel):
+    label: str
+    overrides: dict = {}
+
+
+class SweepConfig(BaseModel):
+    name: str
+    base: RunConfig
+    axes: list[SweepAxis] = Field(min_length=1, max_length=2)
+    variants: list[SweepVariant] = Field(min_length=2, max_length=4)
+
+
+class SweepMember(BaseModel):
+    run: str
+    variant: str
+    coords: dict[str, float]
+    job_id: str | None = None
+    status: str = "missing"
+
+
+class SweepInfo(BaseModel):
+    slug: str
+    name: str
+    created: str
+    axes: list[SweepAxis]
+    variants: list[SweepVariant]
+    base: RunConfig
+    members: list[SweepMember]
+
+
+class SweepListItem(BaseModel):
+    slug: str
+    name: str
+    created: str
+    total: int
+    counts: dict[str, int]
+
+
+class MemberResult(BaseModel):
+    run: str
+    variant: str
+    coords: dict[str, float]
+    final_mmd: float | None
+    mean_step_ms: float | None
+    steps_to_threshold: int | None
+    flow_time_to_threshold: float | None
+    wall_clock_to_threshold: float | None
+
+
+class SweepResults(BaseModel):
+    slug: str
+    threshold: float | None
+    results: list[MemberResult]
+
+
 class JobInfo(BaseModel):
     id: str
     name: str

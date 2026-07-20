@@ -21,11 +21,12 @@ sys.path.insert(0, str(REPO_ROOT))
 import torch
 from Sampling.integrators import select_auto_integrator
 
-from . import store
+from . import store, sweeps
 from .jobs import manager
 from .prefill import manifest_to_config
-from .schemas import (MAX_INTEGRATION_NODES, DeleteRequest, JobsResponse,
-                      PrefillResponse, RunConfig, RunsResponse)
+from .schemas import (MAX_INTEGRATION_NODES, SWEEPABLE_PARAMS, DeleteRequest,
+                      JobsResponse, PrefillResponse, RunConfig, RunsResponse,
+                      SweepConfig, SweepInfo, SweepListItem, SweepResults)
 
 app = FastAPI(title="Gradient Flow Lab API")
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173"],
@@ -56,6 +57,7 @@ def meta(n_samples: int = 3, dimension: int = 2):
         "initials": ["lognormal", "gaussian"],
         "scales": ["lin-lin", "lin-log", "log-lin", "log-log"],
         "max_integration_nodes": MAX_INTEGRATION_NODES,
+        "sweepable_params": list(SWEEPABLE_PARAMS),
         "auto_resolves_to": select_auto_integrator(max(1, n_samples), max(1, dimension)),
         "defaults": RunConfig(name="").model_dump(),
     }
@@ -168,8 +170,73 @@ async def job_events(job_id: str):
                              headers={"Cache-Control": "no-cache"})
 
 
+# ------------------------------------------------------------------ sweeps
+
+@app.post("/api/sweeps")
+def create_sweep(config: SweepConfig):
+    try:
+        slug, members, run_configs = sweeps.expand(config)
+    except sweeps.SweepError as e:
+        raise HTTPException(422, str(e))
+    validated = [_validate(rc) for rc in run_configs]  # all-or-nothing, before enqueue
+    for member, rc in zip(members, validated):
+        member.job_id = manager.submit(rc).id
+    sweeps.save_index(slug, config, members)
+    return {"slug": slug, "members": len(members)}
+
+
+@app.get("/api/sweeps", response_model=list[SweepListItem])
+def list_sweeps():
+    return sweeps.list_sweeps()
+
+
+@app.get("/api/sweeps/{slug}", response_model=SweepInfo)
+def sweep_info(slug: str):
+    s = sweeps.info(slug)
+    if s is None:
+        raise HTTPException(404, f"no sweep named {slug!r}")
+    return s
+
+
+@app.get("/api/sweeps/{slug}/results", response_model=SweepResults)
+def sweep_results(slug: str, threshold_mult: float | None = 2.0,
+                  threshold_abs: float | None = None):
+    r = sweeps.results(slug, threshold_mult, threshold_abs)
+    if r is None:
+        raise HTTPException(404, f"no sweep named {slug!r}")
+    return r
+
+
+@app.post("/api/sweeps/{slug}/cancel")
+def cancel_sweep(slug: str):
+    n = sweeps.cancel(slug)
+    if n < 0:
+        raise HTTPException(404, f"no sweep named {slug!r}")
+    return {"cancelled_members": n}
+
+
+@app.delete("/api/sweeps/{slug}")
+def delete_sweep(slug: str, with_runs: bool = False):
+    member_runs, existed = sweeps.delete(slug)
+    if not existed:
+        raise HTTPException(404, f"no sweep named {slug!r}")
+    deleted_runs: list[str] = []
+    if with_runs:
+        busy = manager.active_or_queued_names() & set(member_runs)
+        deleted_runs = store.delete_runs([n for n in member_runs if n not in busy])
+    return {"deleted_sweep": slug, "deleted_runs": deleted_runs}
+
+
 # ------------------------------------------------------------------ SPA
 
 DIST = REPO_ROOT / "web" / "dist"
 if DIST.exists():
-    app.mount("/", StaticFiles(directory=DIST, html=True), name="spa")
+    app.mount("/assets", StaticFiles(directory=DIST / "assets"), name="assets")
+
+    @app.get("/{path:path}", include_in_schema=False)
+    def spa(path: str):
+        # client-side routes (e.g. /sweeps/foo) all resolve to the SPA shell
+        f = DIST / path
+        if path and f.is_file():
+            return FileResponse(f)
+        return FileResponse(DIST / "index.html")

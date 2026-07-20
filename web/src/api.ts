@@ -44,6 +44,7 @@ export interface Meta {
   initials: string[];
   scales: string[];
   max_integration_nodes: number;
+  sweepable_params: string[];
   auto_resolves_to: string;
   defaults: RunConfig;
 }
@@ -61,6 +62,59 @@ export interface JobInfo {
   created: string;
   curve_steps: number[];
   curve_mmd: number[];
+}
+
+export interface SweepAxis { param: string; values: number[] }
+export interface SweepVariant { label: string; overrides: Partial<RunConfig> }
+
+export interface SweepConfig {
+  name: string;
+  base: RunConfig;
+  axes: SweepAxis[];
+  variants: SweepVariant[];
+}
+
+export interface SweepMember {
+  run: string;
+  variant: string;
+  coords: Record<string, number>;
+  job_id: string | null;
+  status: string;
+}
+
+export interface SweepInfo {
+  slug: string;
+  name: string;
+  created: string;
+  axes: SweepAxis[];
+  variants: SweepVariant[];
+  base: RunConfig;
+  members: SweepMember[];
+}
+
+export interface SweepListItem {
+  slug: string;
+  name: string;
+  created: string;
+  total: number;
+  counts: Record<string, number>;
+}
+
+export interface MemberResult {
+  run: string;
+  variant: string;
+  coords: Record<string, number>;
+  final_mmd: number | null;
+  mean_step_ms: number | null;
+  steps_to_threshold: number | null;
+  flow_time_to_threshold: number | null;
+  wall_clock_to_threshold: number | null;
+}
+
+export interface SweepResults {
+  slug: string;
+  threshold: number | null;
+  results: MemberResult[];
 }
 
 export interface JobsSnapshot {
@@ -102,6 +156,21 @@ export const api = {
     }),
   jobs: () => req<JobsSnapshot>("/api/jobs"),
   cancelJob: (id: string) => req<{ cancelled: string }>(`/api/jobs/${id}/cancel`, { method: "POST" }),
+  sweeps: () => req<SweepListItem[]>("/api/sweeps"),
+  sweep: (slug: string) => req<SweepInfo>(`/api/sweeps/${encodeURIComponent(slug)}`),
+  createSweep: (config: SweepConfig) =>
+    req<{ slug: string; members: number }>("/api/sweeps", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(config),
+    }),
+  sweepResults: (slug: string, thresholdMult: number) =>
+    req<SweepResults>(`/api/sweeps/${encodeURIComponent(slug)}/results?threshold_mult=${thresholdMult}`),
+  cancelSweep: (slug: string) =>
+    req<{ cancelled_members: number }>(`/api/sweeps/${encodeURIComponent(slug)}/cancel`, { method: "POST" }),
+  deleteSweep: (slug: string, withRuns: boolean) =>
+    req<{ deleted_sweep: string; deleted_runs: string[] }>(
+      `/api/sweeps/${encodeURIComponent(slug)}?with_runs=${withRuns}`, { method: "DELETE" }),
 };
 
 export function artifactUrl(name: string, file: string): string {
