@@ -70,6 +70,7 @@ export default function NewRun() {
   const set = (patch: Partial<RunConfig>) => setCfg({ ...cfg, ...patch });
   const overBudget = cfg.sampler === "mollmetric" && cfg.integrator !== "mc"
     && budget > meta.max_integration_nodes;
+  const isMoll = cfg.sampler === "mollmetric";
 
   const num = (key: keyof RunConfig, label: string, opts: { min?: number; step?: number } = {}) => (
     <label>
@@ -85,6 +86,17 @@ export default function NewRun() {
         {options.map((o) => <option key={o}>{o}</option>)}
       </select>
     </label>
+  );
+  const seg = (label: string, value: string, options: string[], onPick: (v: string) => void) => (
+    <div>
+      <span className="lbl">{label}</span>
+      <div className="toggle-group seg" role="radiogroup" aria-label={label}>
+        {options.map((o) => (
+          <button key={o} type="button" className={value === o ? "on" : ""}
+            onClick={() => onPick(o)}>{o}</button>
+        ))}
+      </div>
+    </div>
   );
 
   const submit = async () => {
@@ -104,6 +116,8 @@ export default function NewRun() {
     setNotes([]);
   };
 
+  const budgetPct = Math.min(100, (100 * budget) / meta.max_integration_nodes);
+
   return (
     <div>
       <h1>New run</h1>
@@ -112,147 +126,169 @@ export default function NewRun() {
 
       {clonedFrom && (
         <div className="note">
-          ⧉ Cloned from <b>{clonedFrom}</b> — tweak and launch.
+          ⧉ Cloned from <b className="mono">{clonedFrom}</b> — tweak and launch.
           {notes.map((n) => <div className="muted" key={n}>⚠️ {n}</div>)}
         </div>
       )}
       {error && <div className="note error">{error}</div>}
 
       <div className="card">
-        <div className="grid c2" style={{ marginBottom: 12 }}>
-          <label>
-            <span className="lbl">Run name</span>
-            <input value={cfg.name} placeholder="e.g. mixture_mollmetric_h05"
-              onChange={(e) => set({ name: e.target.value })} />
-          </label>
-          <label>
-            <span className="lbl">Target</span>
-            <select value={cfg.target_kind}
-              onChange={(e) => set({
-                target_kind: e.target.value as RunConfig["target_kind"],
-                components: e.target.value === "mixture" && cfg.components.length === 0
-                  ? MIX_DEFAULTS.slice(0, 3) : cfg.components,
-              })}>
-              <option>gaussian</option>
-              <option>mixture</option>
-            </select>
-          </label>
-        </div>
-
-        {cfg.target_kind === "gaussian" ? (
+        <section className="fsec">
+          <h3>Identity</h3>
           <div className="grid c2">
-            {num("target_mean", "target mean")}
-            {num("target_cov", "target cov", { min: 1e-6 })}
+            <label>
+              <span className="lbl">Run name</span>
+              <input className="mono" value={cfg.name} placeholder="e.g. mixture_mollmetric_h05"
+                onChange={(e) => set({ name: e.target.value })} />
+            </label>
           </div>
-        ) : (
-          <>
-            <p className="muted">Scalar mean/cov are broadcast: mean m → (m, …, m), cov c → c·I.</p>
-            {cfg.components.map((comp, k) => (
-              <div className="grid c4" key={k} style={{ marginBottom: 8 }}>
-                <label><span className="lbl">mean {k + 1}</span>
-                  <input type="number" step="any" value={comp.mean} onChange={(e) => {
-                    const cs = [...cfg.components];
-                    cs[k] = { ...comp, mean: Number(e.target.value) };
-                    set({ components: cs });
-                  }} /></label>
-                <label><span className="lbl">cov {k + 1}</span>
-                  <input type="number" step="any" min={1e-6} value={comp.cov} onChange={(e) => {
-                    const cs = [...cfg.components];
-                    cs[k] = { ...comp, cov: Number(e.target.value) };
-                    set({ components: cs });
-                  }} /></label>
-                <label><span className="lbl">weight {k + 1}</span>
-                  <input type="number" step="any" min={1e-6} value={comp.weight} onChange={(e) => {
-                    const cs = [...cfg.components];
-                    cs[k] = { ...comp, weight: Number(e.target.value) };
-                    set({ components: cs });
-                  }} /></label>
-                <div style={{ alignSelf: "end" }}>
+        </section>
+
+        <section className="fsec">
+          <h3>Target</h3>
+          <div className="grid c2" style={{ marginBottom: 12 }}>
+            {seg("Target kind", cfg.target_kind, ["gaussian", "mixture"], (v) => set({
+              target_kind: v as RunConfig["target_kind"],
+              components: v === "mixture" && cfg.components.length === 0
+                ? MIX_DEFAULTS.slice(0, 3) : cfg.components,
+            }))}
+          </div>
+
+          {cfg.target_kind === "gaussian" ? (
+            <div className="grid c2">
+              {num("target_mean", "target mean")}
+              {num("target_cov", "target cov", { min: 1e-6 })}
+            </div>
+          ) : (
+            <>
+              <p className="muted">Scalar mean/cov are broadcast: mean m → (m, …, m), cov c → c·I.</p>
+              {cfg.components.map((comp, k) => (
+                <div className="comp" key={k}>
+                  <span className="idx">{k + 1}</span>
+                  <label><span className="lbl">mean</span>
+                    <input type="number" step="any" value={comp.mean} onChange={(e) => {
+                      const cs = [...cfg.components];
+                      cs[k] = { ...comp, mean: Number(e.target.value) };
+                      set({ components: cs });
+                    }} /></label>
+                  <label><span className="lbl">cov</span>
+                    <input type="number" step="any" min={1e-6} value={comp.cov} onChange={(e) => {
+                      const cs = [...cfg.components];
+                      cs[k] = { ...comp, cov: Number(e.target.value) };
+                      set({ components: cs });
+                    }} /></label>
+                  <label><span className="lbl">weight</span>
+                    <input type="number" step="any" min={1e-6} value={comp.weight} onChange={(e) => {
+                      const cs = [...cfg.components];
+                      cs[k] = { ...comp, weight: Number(e.target.value) };
+                      set({ components: cs });
+                    }} /></label>
                   <button onClick={() => set({ components: cfg.components.filter((_, i) => i !== k) })}
                           disabled={cfg.components.length <= 1}>✕</button>
                 </div>
+              ))}
+              <button className="ghost-add" disabled={cfg.components.length >= 5}
+                onClick={() => set({
+                  components: [...cfg.components,
+                               MIX_DEFAULTS[cfg.components.length % MIX_DEFAULTS.length]],
+                })}>
+                + component
+              </button>
+            </>
+          )}
+        </section>
+
+        <section className="fsec">
+          <h3>Dynamics</h3>
+          <div className="grid c4">
+            {num("dimension", "dimension", { min: 1, step: 1 })}
+            {num("count", "particles", { min: 10, step: 500 })}
+            {num("steps", "steps", { min: 1, step: 1 })}
+            {num("step_size", "step size", { min: 1e-6 })}
+          </div>
+          <div className="grid c3" style={{ marginTop: 12 }}>
+            {sel("initial", "initial distribution", meta.initials)}
+            {num("initial_mean", "initial mean")}
+            {num("initial_cov", "initial cov", { min: 1e-6 })}
+          </div>
+          <details style={{ marginTop: 12 }}>
+            <summary className="muted">Step-size warmup (optional)</summary>
+            <div className="grid c2" style={{ marginTop: 8 }}>
+              {num("warmup_size", "warmup step size (0 = off)", { min: 0 })}
+              {num("warmup_steps", "warmup steps", { min: 0, step: 1 })}
+            </div>
+          </details>
+        </section>
+
+        <section className="fsec">
+          <h3>Sampler &amp; integration</h3>
+          <div className="grid c2" style={{ marginBottom: 12 }}>
+            {seg("Sampler", cfg.sampler, meta.samplers, (v) => set({ sampler: v as RunConfig["sampler"] }))}
+            <div className={cfg.sampler === "ula" ? "dim" : ""}>
+              {num("epsilon", "epsilon (blob/mollmetric)", { min: 1e-6 })}
+            </div>
+          </div>
+          <div className={isMoll ? "" : "dim"}>
+            <div className="grid c2" style={{ marginBottom: 12 }}>
+              {seg("Integrator", cfg.integrator, meta.integrators,
+                   (v) => set({ integrator: v as RunConfig["integrator"] }))}
+              <div className="grid c2">
+                {num("n_samples",
+                     cfg.integrator === "mc" ? "n_samples (total draws)" : "n_samples (points / dimension)",
+                     { min: 1, step: 1 })}
+                {["auto", "sobol"].includes(cfg.integrator) ? (
+                  <label>
+                    <span className="lbl">Sobol seed (blank = random)</span>
+                    <input className="mono" value={cfg.integrator_seed ?? ""} placeholder="random"
+                      onChange={(e) => set({
+                        integrator_seed: e.target.value.trim() === "" ? null : Number(e.target.value),
+                      })} />
+                  </label>
+                ) : <div />}
               </div>
-            ))}
-            <button disabled={cfg.components.length >= 5}
-              onClick={() => set({
-                components: [...cfg.components,
-                             MIX_DEFAULTS[cfg.components.length % MIX_DEFAULTS.length]],
-              })}>
-              + component
-            </button>
-          </>
-        )}
+            </div>
+            {isMoll && (
+              <div className={`budget${overBudget ? " over" : ""}`}>
+                <div>
+                  <div className="lab">Integration budget</div>
+                  <div className="val">{budget.toLocaleString()} nodes</div>
+                </div>
+                <div className="track"><div className="fill" style={{ width: `${budgetPct}%` }} /></div>
+                <div className="resolve">
+                  {cfg.integrator === "auto" && autoLabel && <>auto resolves to <b>{autoLabel}</b> · </>}
+                  limit {meta.max_integration_nodes.toLocaleString()}
+                </div>
+              </div>
+            )}
+            {overBudget && (
+              <div className="note warn">
+                This exceeds the limit of {meta.max_integration_nodes.toLocaleString()} integration
+                nodes and cannot be launched.
+              </div>
+            )}
+          </div>
+        </section>
 
-        <div className="grid c4" style={{ marginTop: 14 }}>
-          {num("dimension", "dimension", { min: 1, step: 1 })}
-          {num("count", "particles", { min: 10, step: 500 })}
-          {num("steps", "steps", { min: 1, step: 1 })}
-          {num("step_size", "step size", { min: 1e-6 })}
-        </div>
-
-        <div className="grid c3" style={{ marginTop: 12 }}>
-          {sel("initial", "initial distribution", meta.initials)}
-          {num("initial_mean", "initial mean")}
-          {num("initial_cov", "initial cov", { min: 1e-6 })}
-        </div>
-
-        <div className="grid c3" style={{ marginTop: 12 }}>
-          {sel("sampler", "sampler", meta.samplers)}
-          {num("epsilon", "epsilon (blob/mollmetric)", { min: 1e-6 })}
-          {sel("scale", "plot scale (y-x)", meta.scales)}
-        </div>
-
-        <div className="grid c4" style={{ marginTop: 12 }}>
-          {sel("integrator", "integrator (mollmetric)", meta.integrators)}
-          {num("n_samples",
-               cfg.integrator === "mc" ? "n_samples (total draws)" : "n_samples (points / dimension)",
-               { min: 1, step: 1 })}
-          {num("report", "MMD report interval", { min: 1, step: 1 })}
-          {sel("device", "device", meta.devices)}
-        </div>
-
-        {["auto", "sobol"].includes(cfg.integrator) && (
-          <div className="grid c4" style={{ marginTop: 12 }}>
-            <label>
-              <span className="lbl">Sobol seed (blank = random)</span>
-              <input value={cfg.integrator_seed ?? ""} onChange={(e) => set({
-                integrator_seed: e.target.value.trim() === "" ? null : Number(e.target.value),
-              })} />
+        <section className="fsec">
+          <h3>Output</h3>
+          <div className="grid c4">
+            {sel("scale", "plot scale (y-x)", meta.scales)}
+            {num("report", "MMD report interval", { min: 1, step: 1 })}
+            {sel("device", "device", meta.devices)}
+            <label style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 20 }}>
+              <input type="checkbox" style={{ width: "auto" }} checked={cfg.animate}
+                onChange={(e) => set({ animate: e.target.checked })} />
+              <span style={{ fontSize: 13 }}>Render flow animations (slow)</span>
             </label>
           </div>
-        )}
+        </section>
+      </div>
 
-        {cfg.sampler === "mollmetric" && (
-          <p className="muted" style={{ marginTop: 10 }}>
-            Integration budget: {budget.toLocaleString()} total nodes
-            {cfg.integrator === "auto" && autoLabel && <> · Auto resolves to <b>{autoLabel}</b></>}
-          </p>
-        )}
-        {overBudget && (
-          <div className="note warn">
-            This exceeds the limit of {meta.max_integration_nodes.toLocaleString()} integration
-            nodes and cannot be launched.
-          </div>
-        )}
-
-        <details style={{ margin: "12px 0" }}>
-          <summary className="muted">Step-size warmup (optional)</summary>
-          <div className="grid c2" style={{ marginTop: 8 }}>
-            {num("warmup_size", "warmup step size (0 = off)", { min: 0 })}
-            {num("warmup_steps", "warmup steps", { min: 0, step: 1 })}
-          </div>
-        </details>
-
-        <label style={{ display: "flex", gap: 8, alignItems: "center", margin: "10px 0" }}>
-          <input type="checkbox" style={{ width: "auto" }} checked={cfg.animate}
-            onChange={(e) => set({ animate: e.target.checked })} />
-          Render flow animations (slow — adds minutes)
-        </label>
-
+      <div className="launchbar">
         <button className="primary" onClick={submit} disabled={overBudget || !cfg.name.trim()}>
-          Launch
+          Launch run
         </button>
-        <span className="muted" style={{ marginLeft: 10 }}>
+        <span className="muted">
           Runs execute in the background — you can navigate away and come back.
         </span>
       </div>

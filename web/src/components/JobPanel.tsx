@@ -28,8 +28,9 @@ export default function JobPanel({ jobId, onRunAgain }: Props) {
   return (
     <div className="card">
       <div className="bar" style={{ justifyContent: "space-between" }}>
-        <b>
-          {job.name} — <span className={`status-${job.status}`}>{job.status}</span>
+        <b style={{ display: "inline-flex", alignItems: "center", gap: 10 }}>
+          <span className="mono">{job.name}</span>
+          <span className={`status status-${job.status}`}>{job.status}</span>
         </b>
         {!finished && (
           <button className="danger" onClick={() => api.cancelJob(job.id).catch(() => {})}>
@@ -45,7 +46,7 @@ export default function JobPanel({ jobId, onRunAgain }: Props) {
           <div className="progress-track">
             <div className="progress-fill" style={{ width: `${pct}%` }} />
           </div>
-          <p className="muted" style={{ margin: "6px 0" }}>
+          <p className="muted mono" style={{ margin: "6px 0" }}>
             step {job.step}/{job.total}
             {job.mmd != null && <> · MMD² {job.mmd.toExponential(3)}</>}
           </p>
@@ -58,7 +59,7 @@ export default function JobPanel({ jobId, onRunAgain }: Props) {
       {job.curve_steps.length > 1 && (
         <Plot
           data={[{ x: job.curve_steps, y: job.curve_mmd, mode: "lines",
-                   line: { color: "#e8783f", width: 2 } }]}
+                   line: { color: "#ef8348", width: 2 } }]}
           layout={darkLayout({ height: 240,
             xaxis: { title: { text: "step" } }, yaxis: { title: { text: "MMD²" } } })}
           config={{ displaylogo: false }}

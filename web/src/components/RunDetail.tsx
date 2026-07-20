@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { useNavigate } from "react-router-dom";
 import { artifactUrl, type RunSummary } from "../api";
 
@@ -8,19 +9,21 @@ const GIFS: [string, string][] = [
 
 export default function RunDetail({ run }: { run: RunSummary }) {
   const nav = useNavigate();
-  const chips = [
-    ["Final MMD²", run.final_mmd == null ? "—" : run.final_mmd.toExponential(3)],
-    ["Steps run", String(run.steps_run || run.params.steps)],
-    ["Mean step time", run.mean_step_ms == null ? "—" : `${run.mean_step_ms.toFixed(1)} ms`],
-    ["Particles", String(run.params.count)],
+  const tiles: [string, string, string][] = [
+    ["Final MMD²", run.final_mmd == null ? "—" : run.final_mmd.toExponential(3), "var(--green)"],
+    ["Steps run", String(run.steps_run || run.params.steps), "var(--violet)"],
+    ["Mean step time", run.mean_step_ms == null ? "—" : `${run.mean_step_ms.toFixed(1)} ms`, "var(--blue)"],
+    ["Particles", run.params.count.toLocaleString(), "var(--orange)"],
   ];
   const gifs = GIFS.filter(([f]) => run.artifacts.includes(f));
 
   return (
     <div className="card">
-      <div className="chips">
-        {chips.map(([k, v]) => (
-          <div className="chip" key={k}><div className="v">{v}</div><div className="k">{k}</div></div>
+      <div className="tiles">
+        {tiles.map(([k, v, tint]) => (
+          <div className="tile" key={k} style={{ "--tint": tint } as CSSProperties}>
+            <div className="k">{k}</div><div className="v">{v}</div>
+          </div>
         ))}
       </div>
       <div className="bar">
