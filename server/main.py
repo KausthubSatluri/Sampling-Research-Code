@@ -175,14 +175,26 @@ async def job_events(job_id: str):
 @app.post("/api/sweeps")
 def create_sweep(config: SweepConfig):
     try:
-        slug, members, run_configs = sweeps.expand(config)
+        expansion = sweeps.expand(config)
     except sweeps.SweepError as e:
         raise HTTPException(422, str(e))
-    validated = [_validate(rc) for rc in run_configs]  # all-or-nothing, before enqueue
-    for member, rc in zip(members, validated):
-        member.job_id = manager.submit(rc).id
-    sweeps.save_index(slug, config, members)
-    return {"slug": slug, "members": len(members)}
+    validated = [_validate(rc) for rc in expansion.configs]  # all-or-nothing, before enqueue
+    # Persist descriptors before the first enqueue.  A fast child can otherwise
+    # finish before its sweep (and job id) is visible to API readers.
+    sweeps.save_index(config, expansion)
+    for offset, (member, rc) in enumerate(zip(expansion.members, validated)):
+        try:
+            job_id = manager.submit(rc).id
+            member.job_id = job_id
+            sweeps.record_submission(expansion.slug, member.run, job_id=job_id)
+        except Exception as exc:
+            message = f"enqueue failed: {type(exc).__name__}: {exc}"
+            sweeps.record_submission(expansion.slug, member.run, error=message)
+            for remaining in expansion.members[offset + 1:]:
+                sweeps.record_submission(expansion.slug, remaining.run,
+                                         error="not enqueued because an earlier member failed")
+            raise HTTPException(500, message)
+    return {"slug": expansion.slug, "members": len(expansion.members)}
 
 
 @app.get("/api/sweeps", response_model=list[SweepListItem])

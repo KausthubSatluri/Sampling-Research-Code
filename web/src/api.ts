@@ -66,11 +66,18 @@ export interface JobInfo {
 
 export interface SweepAxis { param: string; values: number[] }
 export interface SweepVariant { label: string; overrides: Partial<RunConfig> }
+export type SweepMode = "cartesian" | "tuples";
+export interface SweepTupleSpec {
+  params: [string, string];
+  values: [number, number][];
+}
 
 export interface SweepConfig {
   name: string;
   base: RunConfig;
+  mode?: SweepMode;
   axes: SweepAxis[];
+  tuples?: SweepTupleSpec | null;
   variants: SweepVariant[];
 }
 
@@ -80,13 +87,16 @@ export interface SweepMember {
   coords: Record<string, number>;
   job_id: string | null;
   status: string;
+  error: string | null;
 }
 
 export interface SweepInfo {
   slug: string;
   name: string;
   created: string;
+  mode?: SweepMode;
   axes: SweepAxis[];
+  tuples?: SweepTupleSpec | null;
   variants: SweepVariant[];
   base: RunConfig;
   members: SweepMember[];

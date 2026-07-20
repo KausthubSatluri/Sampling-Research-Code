@@ -1,0 +1,393 @@
+{
+ "slug": "moll_v_blob_d8",
+ "name": "moll_v_blob_d8",
+ "created": "2026-07-20T13:47:57",
+ "mode": "cartesian",
+ "base": {
+  "name": "",
+  "target_kind": "gaussian",
+  "target_mean": 0.0,
+  "target_cov": 10.0,
+  "components": [],
+  "dimension": 8,
+  "count": 1000,
+  "steps": 100,
+  "step_size": 0.1,
+  "initial": "lognormal",
+  "initial_mean": 0.0,
+  "initial_cov": 1.0,
+  "sampler": "mollmetric",
+  "epsilon": 0.25,
+  "integrator": "auto",
+  "n_samples": 4,
+  "integrator_seed": null,
+  "scale": "lin-lin",
+  "warmup_size": 0.0,
+  "warmup_steps": 0,
+  "report": 3,
+  "device": "cpu",
+  "animate": false
+ },
+ "axes": [
+  {
+   "param": "epsilon",
+   "values": [
+    0.25,
+    0.5,
+    0.75,
+    1.0
+   ]
+  },
+  {
+   "param": "step_size",
+   "values": [
+    0.1,
+    0.25,
+    0.5,
+    0.75
+   ]
+  }
+ ],
+ "tuples": null,
+ "variants": [
+  {
+   "label": "mollmetric",
+   "overrides": {
+    "sampler": "mollmetric",
+    "epsilon": 1,
+    "integrator": "auto",
+    "n_samples": 4,
+    "integrator_seed": null
+   }
+  },
+  {
+   "label": "blob",
+   "overrides": {
+    "sampler": "blob",
+    "epsilon": 1
+   }
+  }
+ ],
+ "members": [
+  {
+   "run": "moll_v_blob_d8__mollmetric__epsilon-0p25__step_size-0p1",
+   "variant": "mollmetric",
+   "coords": {
+    "epsilon": 0.25,
+    "step_size": 0.1
+   },
+   "job_id": "5b7da8858bd3",
+   "error": null
+  },
+  {
+   "run": "moll_v_blob_d8__mollmetric__epsilon-0p25__step_size-0p25",
+   "variant": "mollmetric",
+   "coords": {
+    "epsilon": 0.25,
+    "step_size": 0.25
+   },
+   "job_id": "edcb1f6fda5d",
+   "error": null
+  },
+  {
+   "run": "moll_v_blob_d8__mollmetric__epsilon-0p25__step_size-0p5",
+   "variant": "mollmetric",
+   "coords": {
+    "epsilon": 0.25,
+    "step_size": 0.5
+   },
+   "job_id": "108585b51584",
+   "error": null
+  },
+  {
+   "run": "moll_v_blob_d8__mollmetric__epsilon-0p25__step_size-0p75",
+   "variant": "mollmetric",
+   "coords": {
+    "epsilon": 0.25,
+    "step_size": 0.75
+   },
+   "job_id": "5df362e3fb6e",
+   "error": null
+  },
+  {
+   "run": "moll_v_blob_d8__mollmetric__epsilon-0p5__step_size-0p1",
+   "variant": "mollmetric",
+   "coords": {
+    "epsilon": 0.5,
+    "step_size": 0.1
+   },
+   "job_id": "d2199e28b1df",
+   "error": null
+  },
+  {
+   "run": "moll_v_blob_d8__mollmetric__epsilon-0p5__step_size-0p25",
+   "variant": "mollmetric",
+   "coords": {
+    "epsilon": 0.5,
+    "step_size": 0.25
+   },
+   "job_id": "b66332c18bb5",
+   "error": null
+  },
+  {
+   "run": "moll_v_blob_d8__mollmetric__epsilon-0p5__step_size-0p5",
+   "variant": "mollmetric",
+   "coords": {
+    "epsilon": 0.5,
+    "step_size": 0.5
+   },
+   "job_id": "6d209beccafb",
+   "error": null
+  },
+  {
+   "run": "moll_v_blob_d8__mollmetric__epsilon-0p5__step_size-0p75",
+   "variant": "mollmetric",
+   "coords": {
+    "epsilon": 0.5,
+    "step_size": 0.75
+   },
+   "job_id": "c9fae572c115",
+   "error": null
+  },
+  {
+   "run": "moll_v_blob_d8__mollmetric__epsilon-0p75__step_size-0p1",
+   "variant": "mollmetric",
+   "coords": {
+    "epsilon": 0.75,
+    "step_size": 0.1
+   },
+   "job_id": "567e91ecd69e",
+   "error": null
+  },
+  {
+   "run": "moll_v_blob_d8__mollmetric__epsilon-0p75__step_size-0p25",
+   "variant": "mollmetric",
+   "coords": {
+    "epsilon": 0.75,
+    "step_size": 0.25
+   },
+   "job_id": "a5643fa9f383",
+   "error": null
+  },
+  {
+   "run": "moll_v_blob_d8__mollmetric__epsilon-0p75__step_size-0p5",
+   "variant": "mollmetric",
+   "coords": {
+    "epsilon": 0.75,
+    "step_size": 0.5
+   },
+   "job_id": "0149147bc012",
+   "error": null
+  },
+  {
+   "run": "moll_v_blob_d8__mollmetric__epsilon-0p75__step_size-0p75",
+   "variant": "mollmetric",
+   "coords": {
+    "epsilon": 0.75,
+    "step_size": 0.75
+   },
+   "job_id": "803decdb88e3",
+   "error": null
+  },
+  {
+   "run": "moll_v_blob_d8__mollmetric__epsilon-1__step_size-0p1",
+   "variant": "mollmetric",
+   "coords": {
+    "epsilon": 1.0,
+    "step_size": 0.1
+   },
+   "job_id": "856160128037",
+   "error": null
+  },
+  {
+   "run": "moll_v_blob_d8__mollmetric__epsilon-1__step_size-0p25",
+   "variant": "mollmetric",
+   "coords": {
+    "epsilon": 1.0,
+    "step_size": 0.25
+   },
+   "job_id": "ffe58b80383c",
+   "error": null
+  },
+  {
+   "run": "moll_v_blob_d8__mollmetric__epsilon-1__step_size-0p5",
+   "variant": "mollmetric",
+   "coords": {
+    "epsilon": 1.0,
+    "step_size": 0.5
+   },
+   "job_id": "fa792c4d34e2",
+   "error": null
+  },
+  {
+   "run": "moll_v_blob_d8__mollmetric__epsilon-1__step_size-0p75",
+   "variant": "mollmetric",
+   "coords": {
+    "epsilon": 1.0,
+    "step_size": 0.75
+   },
+   "job_id": "6e1fdc867c48",
+   "error": null
+  },
+  {
+   "run": "moll_v_blob_d8__blob__epsilon-0p25__step_size-0p1",
+   "variant": "blob",
+   "coords": {
+    "epsilon": 0.25,
+    "step_size": 0.1
+   },
+   "job_id": "04290dab14a3",
+   "error": null
+  },
+  {
+   "run": "moll_v_blob_d8__blob__epsilon-0p25__step_size-0p25",
+   "variant": "blob",
+   "coords": {
+    "epsilon": 0.25,
+    "step_size": 0.25
+   },
+   "job_id": "be882a408744",
+   "error": null
+  },
+  {
+   "run": "moll_v_blob_d8__blob__epsilon-0p25__step_size-0p5",
+   "variant": "blob",
+   "coords": {
+    "epsilon": 0.25,
+    "step_size": 0.5
+   },
+   "job_id": "2c772187aef0",
+   "error": null
+  },
+  {
+   "run": "moll_v_blob_d8__blob__epsilon-0p25__step_size-0p75",
+   "variant": "blob",
+   "coords": {
+    "epsilon": 0.25,
+    "step_size": 0.75
+   },
+   "job_id": "56408f19974a",
+   "error": null
+  },
+  {
+   "run": "moll_v_blob_d8__blob__epsilon-0p5__step_size-0p1",
+   "variant": "blob",
+   "coords": {
+    "epsilon": 0.5,
+    "step_size": 0.1
+   },
+   "job_id": "a603daa5f2d9",
+   "error": null
+  },
+  {
+   "run": "moll_v_blob_d8__blob__epsilon-0p5__step_size-0p25",
+   "variant": "blob",
+   "coords": {
+    "epsilon": 0.5,
+    "step_size": 0.25
+   },
+   "job_id": "a4013c31db7b",
+   "error": null
+  },
+  {
+   "run": "moll_v_blob_d8__blob__epsilon-0p5__step_size-0p5",
+   "variant": "blob",
+   "coords": {
+    "epsilon": 0.5,
+    "step_size": 0.5
+   },
+   "job_id": "4996f1e8f09f",
+   "error": null
+  },
+  {
+   "run": "moll_v_blob_d8__blob__epsilon-0p5__step_size-0p75",
+   "variant": "blob",
+   "coords": {
+    "epsilon": 0.5,
+    "step_size": 0.75
+   },
+   "job_id": "79d3fbb5e18d",
+   "error": null
+  },
+  {
+   "run": "moll_v_blob_d8__blob__epsilon-0p75__step_size-0p1",
+   "variant": "blob",
+   "coords": {
+    "epsilon": 0.75,
+    "step_size": 0.1
+   },
+   "job_id": "1d16b2922eae",
+   "error": null
+  },
+  {
+   "run": "moll_v_blob_d8__blob__epsilon-0p75__step_size-0p25",
+   "variant": "blob",
+   "coords": {
+    "epsilon": 0.75,
+    "step_size": 0.25
+   },
+   "job_id": "7bc22283e3c7",
+   "error": null
+  },
+  {
+   "run": "moll_v_blob_d8__blob__epsilon-0p75__step_size-0p5",
+   "variant": "blob",
+   "coords": {
+    "epsilon": 0.75,
+    "step_size": 0.5
+   },
+   "job_id": "360941330851",
+   "error": null
+  },
+  {
+   "run": "moll_v_blob_d8__blob__epsilon-0p75__step_size-0p75",
+   "variant": "blob",
+   "coords": {
+    "epsilon": 0.75,
+    "step_size": 0.75
+   },
+   "job_id": "d336a184edc0",
+   "error": null
+  },
+  {
+   "run": "moll_v_blob_d8__blob__epsilon-1__step_size-0p1",
+   "variant": "blob",
+   "coords": {
+    "epsilon": 1.0,
+    "step_size": 0.1
+   },
+   "job_id": "35f94c8c2b40",
+   "error": null
+  },
+  {
+   "run": "moll_v_blob_d8__blob__epsilon-1__step_size-0p25",
+   "variant": "blob",
+   "coords": {
+    "epsilon": 1.0,
+    "step_size": 0.25
+   },
+   "job_id": "a52344a8b951",
+   "error": null
+  },
+  {
+   "run": "moll_v_blob_d8__blob__epsilon-1__step_size-0p5",
+   "variant": "blob",
+   "coords": {
+    "epsilon": 1.0,
+    "step_size": 0.5
+   },
+   "job_id": "832efe866cfd",
+   "error": null
+  },
+  {
+   "run": "moll_v_blob_d8__blob__epsilon-1__step_size-0p75",
+   "variant": "blob",
+   "coords": {
+    "epsilon": 1.0,
+    "step_size": 0.75
+   },
+   "job_id": "1cbfd8a063d8",
+   "error": null
+  }
+ ]
+}

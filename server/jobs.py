@@ -1,6 +1,7 @@
 """Depth-1 background job queue running server.runner subprocesses."""
 from __future__ import annotations
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -123,6 +124,11 @@ class JobManager:
                     self.current = job
                 try:
                     self._run(job)
+                except Exception as exc:
+                    # Keep this serial worker alive: one unexpected job-manager
+                    # failure must not strand every later queued run.
+                    job.update(status="failed", stage=None,
+                               error=f"{type(exc).__name__}: {exc}")
                 finally:
                     with self.lock:
                         self.current = None
@@ -130,7 +136,11 @@ class JobManager:
 
     def _run(self, job: Job) -> None:
         job.update(status="running")
-        cfg_file = Path(tempfile.mkstemp(suffix=".json", prefix="runcfg_")[1])
+        fd, cfg_name = tempfile.mkstemp(suffix=".json", prefix="runcfg_")
+        # mkstemp returns an open descriptor.  Closing it before write_text is
+        # required on Windows, where the second open otherwise can fail.
+        os.close(fd)
+        cfg_file = Path(cfg_name)
         cfg_file.write_text(job.config.model_dump_json())
         out_dir = EXPERIMENTS_ROOT / job.config.name
         try:
@@ -138,22 +148,35 @@ class JobManager:
                 [sys.executable, "-m", "server.runner", str(cfg_file)],
                 cwd=REPO_ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                 text=True)
-            assert job.proc.stdout is not None
-            for line in job.proc.stdout:
-                try:
-                    msg = json.loads(line)
-                except json.JSONDecodeError:
-                    continue  # library prints (e.g. "Starting Run") ride the same pipe
-                if msg["type"] == "progress":
-                    job.curve_steps.append(msg["step"])
-                    job.curve_mmd.append(msg["mmd"])
-                    job.update(step=msg["step"], total=msg["total"], mmd=msg["mmd"])
-                elif msg["type"] == "stage":
-                    job.update(stage=msg["msg"])
-                elif msg["type"] == "error":
-                    job.update(error=msg["message"])
+            assert job.proc.stdout is not None and job.proc.stderr is not None
+            stderr_lines: list[str] = []
+
+            def read_stdout() -> None:
+                for line in job.proc.stdout:
+                    try:
+                        msg = json.loads(line)
+                    except json.JSONDecodeError:
+                        continue  # library prints (e.g. "Starting Run") ride the same pipe
+                    if msg.get("type") == "progress":
+                        job.curve_steps.append(msg["step"])
+                        job.curve_mmd.append(msg["mmd"])
+                        job.update(step=msg["step"], total=msg["total"], mmd=msg["mmd"])
+                    elif msg.get("type") == "stage":
+                        job.update(stage=msg["msg"])
+                    elif msg.get("type") == "error":
+                        job.update(error=msg["message"])
+
+            def read_stderr() -> None:
+                stderr_lines.extend(job.proc.stderr)
+
+            stdout_reader = threading.Thread(target=read_stdout, daemon=True)
+            stderr_reader = threading.Thread(target=read_stderr, daemon=True)
+            stdout_reader.start()
+            stderr_reader.start()
             code = job.proc.wait()
-            stderr = job.proc.stderr.read() if job.proc.stderr else ""
+            stdout_reader.join()
+            stderr_reader.join()
+            stderr = "".join(stderr_lines)
             if job.cancel_requested:
                 # a terminated run leaves no manifest; remove the partial dir
                 if out_dir.exists() and not (out_dir / "run.json").exists():
@@ -168,6 +191,12 @@ class JobManager:
         except Exception as e:
             job.update(status="failed", error=f"{type(e).__name__}: {e}")
         finally:
+            if job.proc is not None:
+                if job.proc.stdout is not None:
+                    job.proc.stdout.close()
+                if job.proc.stderr is not None:
+                    job.proc.stderr.close()
+            job.proc = None
             cfg_file.unlink(missing_ok=True)
 
 

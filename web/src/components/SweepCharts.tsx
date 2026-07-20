@@ -99,7 +99,7 @@ export function SweepHeatmaps({ sweep, results, metric, onPick }: HeatProps) {
       <p className="muted" style={{ margin: "0 0 4px", textAlign: "center" }}>{title}</p>
       <Plot
         data={[{
-          type: "heatmap", x: xs, y: ys, z, colorscale,
+          type: "heatmap", x: xs, y: ys, z, colorscale, hoverongaps: false,
           hovertemplate: `${pX}=%{x:g}<br>${pY}=%{y:g}<br>%{z:.4g}<extra>${title}</extra>`,
           colorbar: { thickness: 12, tickfont: { size: 10 } }, ...extra,
         }]}
@@ -114,7 +114,8 @@ export function SweepHeatmaps({ sweep, results, metric, onPick }: HeatProps) {
         useResizeHandler
         onClick={(ev: any) => {
           const pt = ev?.points?.[0];
-          if (pt) onPick({ [pX]: Number(pt.x), [pY]: Number(pt.y) });
+          if (!pt || pt.z == null) return;
+          onPick({ [pX]: Number(pt.x), [pY]: Number(pt.y) });
         }}
       />
     </div>

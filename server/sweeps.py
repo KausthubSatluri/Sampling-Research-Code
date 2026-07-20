@@ -2,13 +2,18 @@
 from __future__ import annotations
 import itertools
 import json
+import math
 import re
+from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
 from .jobs import manager
+from pydantic import ValidationError
+
 from .schemas import (MAX_SWEEP_MEMBERS, SWEEPABLE_PARAMS, MemberResult, RunConfig,
-                      SweepConfig, SweepInfo, SweepListItem, SweepMember, SweepResults)
+                      SweepAxis, SweepConfig, SweepInfo, SweepListItem, SweepMember,
+                      SweepMode, SweepResults)
 from .store import EXPERIMENTS_ROOT, load_manifest, slugify
 
 SWEEPS_ROOT = EXPERIMENTS_ROOT / "_sweeps"
@@ -21,7 +26,8 @@ def _fmt_val(v: float) -> str:
     return re.sub(r"[^A-Za-z0-9.]+", "_", s).replace(".", "p")
 
 
-def member_name(sweep_slug: str, variant: str, coords: dict[str, float]) -> str:
+def member_name(sweep_slug: str, variant: str,
+                coords: dict[str, int | float]) -> str:
     parts = [sweep_slug, slugify(variant)]
     parts += [f"{p}-{_fmt_val(v)}" for p, v in coords.items()]
     return "__".join(parts)
@@ -31,59 +37,154 @@ class SweepError(ValueError):
     pass
 
 
-def expand(config: SweepConfig) -> tuple[str, list[SweepMember], list[RunConfig]]:
+def normalize_param_value(param: str, value: float) -> int | float:
+    if not math.isfinite(value):
+        raise SweepError(f"{param} requires a finite value; received {value}")
+    if param in INT_PARAMS:
+        if not float(value).is_integer():
+            raise SweepError(f"{param} requires an integer value; received {value}")
+        return int(value)
+    return float(value)
+
+
+def _stable_unique(values):
+    return list(dict.fromkeys(values))
+
+
+def coordinate_points(
+    config: SweepConfig,
+) -> tuple[list[SweepAxis], list[dict[str, int | float]]]:
+    if config.mode == "cartesian":
+        params = [axis.param for axis in config.axes]
+        if len(set(params)) != len(params):
+            raise SweepError("sweep parameters must be distinct")
+        axes = []
+        for axis in config.axes:
+            if axis.param not in SWEEPABLE_PARAMS:
+                raise SweepError(f"param {axis.param!r} is not sweepable; "
+                                 f"choose from {SWEEPABLE_PARAMS}")
+            axes.append(SweepAxis(
+                param=axis.param,
+                values=[normalize_param_value(axis.param, value)
+                        for value in axis.values],
+            ))
+        points = [dict(zip(params, combo))
+                  for combo in itertools.product(*(axis.values for axis in axes))]
+    else:
+        assert config.tuples is not None
+        params = list(config.tuples.params)
+        if params[0] == params[1]:
+            raise SweepError("tuple sweep parameters must be distinct")
+        for param in params:
+            if param not in SWEEPABLE_PARAMS:
+                raise SweepError(f"param {param!r} is not sweepable; "
+                                 f"choose from {SWEEPABLE_PARAMS}")
+        points = [
+            {params[0]: normalize_param_value(params[0], row[0]),
+             params[1]: normalize_param_value(params[1], row[1])}
+            for row in config.tuples.values
+        ]
+        axes = [SweepAxis(param=param,
+                          values=_stable_unique(point[param] for point in points))
+                for param in params]
+
+    keys = [tuple(point.items()) for point in points]
+    if len(keys) != len(set(keys)):
+        raise SweepError("sweep coordinate points must be unique")
+    return axes, points
+
+
+@dataclass
+class SweepExpansion:
+    slug: str
+    mode: SweepMode
+    axes: list[SweepAxis]
+    points: list[dict[str, int | float]]
+    members: list[SweepMember]
+    configs: list[RunConfig]
+
+
+def expand(config: SweepConfig) -> SweepExpansion:
     """Expand a sweep into member descriptors + fully-resolved run configs."""
     slug = slugify(config.name)
     if not slug:
         raise SweepError("give the sweep a name")
     if (SWEEPS_ROOT / f"{slug}.json").exists():
         raise SweepError(f"sweep {slug!r} already exists")
-    for ax in config.axes:
-        if ax.param not in SWEEPABLE_PARAMS:
-            raise SweepError(f"param {ax.param!r} is not sweepable; "
-                             f"choose from {SWEEPABLE_PARAMS}")
     labels = [slugify(v.label) for v in config.variants]
+    if any(not label for label in labels):
+        raise SweepError("variant labels must not be empty")
     if len(set(labels)) != len(labels):
         raise SweepError("variant labels must be unique")
 
-    total = len(config.variants)
-    for ax in config.axes:
-        total *= len(ax.values)
+    axes, points = coordinate_points(config)
+    total = len(config.variants) * len(points)
     if total > MAX_SWEEP_MEMBERS:
         raise SweepError(f"sweep expands to {total} runs, above the cap of "
                          f"{MAX_SWEEP_MEMBERS}")
 
     members: list[SweepMember] = []
     configs: list[RunConfig] = []
-    grids = [ax.values for ax in config.axes]
     for variant in config.variants:
-        for combo in itertools.product(*grids):
-            coords = {ax.param: v for ax, v in zip(config.axes, combo)}
+        for coords in points:
             # variant overrides first, then axis coords win over both
             merged = config.base.model_dump()
             merged.update(variant.overrides)
-            for p, v in coords.items():
-                merged[p] = int(v) if p in INT_PARAMS else v
+            merged.update(coords)
             merged["name"] = member_name(slug, variant.label, coords)
             merged["animate"] = False  # never render gifs for grid members
-            configs.append(RunConfig(**merged))
+            try:
+                configs.append(RunConfig(**merged))
+            except ValidationError as exc:
+                raise SweepError(f"invalid sweep member {merged['name']!r}: {exc}") from exc
             members.append(SweepMember(run=merged["name"], variant=variant.label,
                                        coords=coords))
-    return slug, members, configs
+    names = [member.run for member in members]
+    if len(names) != len(set(names)):
+        raise SweepError("generated sweep member names are not unique")
+    return SweepExpansion(slug, config.mode, axes, points, members, configs)
 
 
-def save_index(slug: str, config: SweepConfig, members: list[SweepMember]) -> None:
+def save_index(config: SweepConfig, expansion: SweepExpansion) -> None:
     SWEEPS_ROOT.mkdir(parents=True, exist_ok=True)
     index = {
-        "slug": slug,
+        "slug": expansion.slug,
         "name": config.name,
         "created": datetime.now().isoformat(timespec="seconds"),
+        "mode": expansion.mode,
         "base": config.base.model_dump(),
-        "axes": [a.model_dump() for a in config.axes],
+        "axes": [a.model_dump() for a in expansion.axes],
+        "tuples": config.tuples.model_dump() if config.tuples is not None else None,
         "variants": [v.model_dump() for v in config.variants],
-        "members": [m.model_dump(exclude={"status"}) for m in members],
+        "members": [m.model_dump(exclude={"status"}) for m in expansion.members],
     }
-    (SWEEPS_ROOT / f"{slug}.json").write_text(json.dumps(index, indent=1))
+    _write_index(expansion.slug, index)
+
+
+def _write_index(slug: str, index: dict) -> None:
+    """Atomically replace an index so readers never observe a partial sweep."""
+    SWEEPS_ROOT.mkdir(parents=True, exist_ok=True)
+    path = SWEEPS_ROOT / f"{slug}.json"
+    temp = path.with_suffix(".tmp")
+    temp.write_text(json.dumps(index, indent=1))
+    temp.replace(path)
+
+
+def record_submission(slug: str, run: str, job_id: str | None = None,
+                      error: str | None = None) -> None:
+    """Persist a member enqueue outcome immediately after it is known."""
+    index = load_index(slug)
+    if index is None:
+        raise SweepError(f"cannot record submission for missing sweep {slug!r}")
+    for member in index["members"]:
+        if member["run"] == run:
+            if job_id is not None:
+                member["job_id"] = job_id
+            if error is not None:
+                member["error"] = error
+            _write_index(slug, index)
+            return
+    raise SweepError(f"cannot record submission for unknown run {run!r}")
 
 
 def _index_path(slug: str) -> Path | None:
@@ -102,23 +203,40 @@ def load_index(slug: str) -> dict | None:
 
 
 def _member_status(run_name: str, job_id: str | None) -> str:
-    if (EXPERIMENTS_ROOT / run_name / "run.json").exists():
-        return "done"
     if job_id is not None:
         job = manager.get(job_id)
         if job is not None:
+            # Do not hide a terminal queue failure merely because a child left a
+            # partial manifest behind.
+            if job.status in {"failed", "cancelled"}:
+                return job.status
+            if (EXPERIMENTS_ROOT / run_name / "run.json").exists():
+                return "done"
             return job.status
+    if (EXPERIMENTS_ROOT / run_name / "run.json").exists():
+        return "done"
     return "missing"
+
+
+def _member_error(member: dict) -> str | None:
+    job_id = member.get("job_id")
+    if job_id is not None:
+        job = manager.get(job_id)
+        if job is not None and job.error:
+            return job.error
+    return member.get("error")
 
 
 def info(slug: str) -> SweepInfo | None:
     idx = load_index(slug)
     if idx is None:
         return None
-    members = [SweepMember(**m, status=_member_status(m["run"], m.get("job_id")))
+    members = [SweepMember(**{**m, "status": _member_status(m["run"], m.get("job_id")),
+                              "error": _member_error(m)})
                for m in idx["members"]]
     return SweepInfo(slug=idx["slug"], name=idx["name"], created=idx["created"],
-                     axes=idx["axes"], variants=idx["variants"],
+                     mode=idx.get("mode", "cartesian"), axes=idx["axes"],
+                     tuples=idx.get("tuples"), variants=idx["variants"],
                      base=RunConfig(**idx["base"]), members=members)
 
 

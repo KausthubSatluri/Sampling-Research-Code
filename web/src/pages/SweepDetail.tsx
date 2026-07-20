@@ -21,6 +21,7 @@ export default function SweepDetail() {
 
   const doneCount = sweep?.members.filter((m) => m.status === "done").length ?? 0;
   const active = sweep?.members.some((m) => ["queued", "running"].includes(m.status)) ?? false;
+  const failedMembers = sweep?.members.filter((m) => m.status === "failed") ?? [];
 
   const refresh = useCallback(() => {
     api.sweep(slug).then(setSweep).catch((e) => setError(e.message));
@@ -83,6 +84,17 @@ export default function SweepDetail() {
         ))}
       </div>
 
+      {failedMembers.length > 0 && (
+        <div className="note error">
+          <b>{failedMembers.length} sweep member{failedMembers.length === 1 ? "" : "s"} failed.</b>
+          {failedMembers.map((m) => (
+            <div key={m.run} className="mono" style={{ marginTop: 6 }}>
+              {m.run}: {m.error ?? "runner failed without an error message"}
+            </div>
+          ))}
+        </div>
+      )}
+
       <div className="bar">
         {active && (
           <button className="danger"
@@ -93,7 +105,9 @@ export default function SweepDetail() {
         <button className="danger" onClick={() => setConfirm("keep")}>🗑 Delete sweep…</button>
         <span className="muted">
           {sweep.variants.map((v) => v.label).join(" vs ")} ·{" "}
-          {sweep.axes.map((a) => `${a.param} × ${a.values.length}`).join(" · ")}
+          {sweep.mode === "tuples"
+            ? `Paired sweep: ${sweep.tuples?.values.length ?? sweep.members.length / sweep.variants.length} selected ${sweep.axes.map((a) => a.param).join("/")} combinations`
+            : `Full grid: ${sweep.axes.map((a) => `${a.values.length} ${a.param} values`).join(" × ")}`}
         </span>
       </div>
 
@@ -101,7 +115,8 @@ export default function SweepDetail() {
         <summary className="muted">Member status grid ({sweep.members.length})</summary>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 6, margin: "10px 0" }}>
           {sweep.members.map((m) => (
-            <span key={m.run} className={`status status-${m.status}`} title={m.run}>
+            <span key={m.run} className={`status status-${m.status}`}
+              title={m.error ? `${m.run}: ${m.error}` : m.run}>
               {m.variant} {Object.entries(m.coords).map(([p, v]) => `${p}=${v}`).join(" ")}
             </span>
           ))}
@@ -150,6 +165,7 @@ export default function SweepDetail() {
             )}
             <p className="muted" style={{ margin: "6px 0 0" }}>
               Click a point / cell to overlay the convergence curves at those coordinates.
+              {sweep.mode === "tuples" && " Blank heatmap cells represent combinations that were not run."}
             </p>
           </div>
 

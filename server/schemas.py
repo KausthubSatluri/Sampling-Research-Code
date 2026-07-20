@@ -1,7 +1,7 @@
 from __future__ import annotations
 from typing import Literal, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 MAX_INTEGRATION_NODES = 390_625
 
@@ -76,29 +76,56 @@ class SweepAxis(BaseModel):
 
 class SweepVariant(BaseModel):
     label: str
-    overrides: dict = {}
+    overrides: dict = Field(default_factory=dict)
+
+
+SweepMode = Literal["cartesian", "tuples"]
+
+
+class SweepTupleSpec(BaseModel):
+    params: tuple[str, str]
+    values: list[tuple[float, float]] = Field(min_length=1)
 
 
 class SweepConfig(BaseModel):
     name: str
     base: RunConfig
-    axes: list[SweepAxis] = Field(min_length=1, max_length=2)
+    mode: SweepMode = "cartesian"
+    axes: list[SweepAxis] = Field(default_factory=list, max_length=2)
+    tuples: SweepTupleSpec | None = None
     variants: list[SweepVariant] = Field(min_length=2, max_length=4)
+
+    @model_validator(mode="after")
+    def validate_shape(self) -> "SweepConfig":
+        if self.mode == "cartesian":
+            if not 1 <= len(self.axes) <= 2:
+                raise ValueError("cartesian sweeps require one or two axes")
+            if self.tuples is not None:
+                raise ValueError("cartesian sweeps cannot include tuples")
+        else:
+            if self.axes:
+                raise ValueError("tuple sweeps require axes to be empty")
+            if self.tuples is None:
+                raise ValueError("tuple sweeps require a tuple specification")
+        return self
 
 
 class SweepMember(BaseModel):
     run: str
     variant: str
-    coords: dict[str, float]
+    coords: dict[str, int | float]
     job_id: str | None = None
     status: str = "missing"
+    error: str | None = None
 
 
 class SweepInfo(BaseModel):
     slug: str
     name: str
     created: str
+    mode: SweepMode = "cartesian"
     axes: list[SweepAxis]
+    tuples: SweepTupleSpec | None = None
     variants: list[SweepVariant]
     base: RunConfig
     members: list[SweepMember]
@@ -115,7 +142,7 @@ class SweepListItem(BaseModel):
 class MemberResult(BaseModel):
     run: str
     variant: str
-    coords: dict[str, float]
+    coords: dict[str, int | float]
     final_mmd: float | None
     mean_step_ms: float | None
     steps_to_threshold: int | None

@@ -1,8 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { api, type Meta, type RunConfig, type SweepAxis, type SweepVariant } from "../api";
+import { api, type Meta, type RunConfig, type SweepAxis, type SweepMode, type SweepVariant } from "../api";
 
 interface AxisDraft { param: string; text: string }
+interface TupleRow { id: string; first: string; second: string }
+const INT_PARAMS = new Set(["count", "steps", "n_samples", "dimension", "warmup_steps", "report"]);
+const MIX_DEFAULTS = [
+  { mean: -4, cov: 1, weight: 1 }, { mean: 4, cov: 1, weight: 1 },
+  { mean: 0, cov: 1, weight: 1 }, { mean: 2, cov: 1, weight: 1 },
+  { mean: -2, cov: 1, weight: 1 },
+];
 
 function parseValues(text: string): number[] {
   return [...new Set(text.split(",").map((s) => Number(s.trim()))
@@ -20,8 +27,6 @@ function spaced(min: number, max: number, count: number, log: boolean): number[]
   return out.map((v) => Number(v.toPrecision(4)));
 }
 
-const VARIANT_FIELDS = ["sampler", "epsilon", "integrator", "n_samples"] as const;
-
 export default function NewSweep() {
   const nav = useNavigate();
   const [meta, setMeta] = useState<Meta | null>(null);
@@ -30,8 +35,15 @@ export default function NewSweep() {
   const [base, setBase] = useState<RunConfig | null>(null);
   const [baseFrom, setBaseFrom] = useState<string>("");
   const [axes, setAxes] = useState<AxisDraft[]>([{ param: "epsilon", text: "0.25, 0.5, 1" }]);
+  const [mode, setMode] = useState<SweepMode>("cartesian");
+  const [tupleParams, setTupleParams] = useState<[string, string]>(["epsilon", "step_size"]);
+  const [tupleRows, setTupleRows] = useState<TupleRow[]>([
+    { id: crypto.randomUUID(), first: "", second: "" },
+  ]);
   const [variants, setVariants] = useState<SweepVariant[]>([
-    { label: "mollmetric", overrides: { sampler: "mollmetric", epsilon: 1, integrator: "auto", n_samples: 3 } },
+    { label: "mollmetric", overrides: {
+      sampler: "mollmetric", epsilon: 1, integrator: "auto", n_samples: 3, integrator_seed: null,
+    } },
     { label: "blob", overrides: { sampler: "blob", epsilon: 1 } },
   ]);
   const [gen, setGen] = useState({ min: 0.1, max: 1, count: 5, log: true, axis: 0 });
@@ -57,11 +69,42 @@ export default function NewSweep() {
 
   const parsedAxes: SweepAxis[] = useMemo(
     () => axes.map((a) => ({ param: a.param, values: parseValues(a.text) })), [axes]);
+  const tupleValidation = useMemo(() => {
+    if (tupleParams[0] === tupleParams[1]) return { error: "Tuple parameters must be different.", values: [] as [number, number][] };
+    if (tupleRows.length === 0) return { error: "Add at least one pair.", values: [] as [number, number][] };
+    const values: [number, number][] = [];
+    const seen = new Set<string>();
+    for (let i = 0; i < tupleRows.length; i++) {
+      const row = tupleRows[i];
+      if (!row.first.trim() || !row.second.trim()) return { error: `Pair ${i + 1} is incomplete.`, values };
+      const pair: [number, number] = [Number(row.first), Number(row.second)];
+      if (!pair.every(Number.isFinite)) return { error: `Pair ${i + 1} contains a nonnumeric or nonfinite value.`, values };
+      for (let j = 0; j < 2; j++) {
+        if (INT_PARAMS.has(tupleParams[j]) && !Number.isInteger(pair[j]))
+          return { error: `${tupleParams[j]} requires an integer value (pair ${i + 1}).`, values };
+        if (Object.is(pair[j], -0)) pair[j] = 0;
+      }
+      const key = JSON.stringify(pair);
+      if (seen.has(key)) return { error: `Pair ${i + 1} duplicates an earlier pair.`, values };
+      seen.add(key);
+      values.push(pair);
+    }
+    return { error: null, values };
+  }, [tupleParams, tupleRows]);
   const memberCount = useMemo(
-    () => variants.length * parsedAxes.reduce((n, a) => n * Math.max(a.values.length, 0), 1),
-    [variants, parsedAxes]);
-  const valid = !!name.trim() && parsedAxes.every((a) => a.values.length > 0)
-    && memberCount >= 2 && memberCount <= 200;
+    () => variants.length * (mode === "tuples" ? tupleValidation.values.length
+      : parsedAxes.reduce((n, a) => n * Math.max(a.values.length, 0), 1)),
+    [mode, variants, parsedAxes, tupleValidation.values.length]);
+  const validationError = mode === "tuples" ? tupleValidation.error
+    : axes.some((a) => a.text.split(",").some((s) => !s.trim() || !Number.isFinite(Number(s.trim()))))
+      ? "Axis values must be complete, finite numbers separated by commas."
+    : axes.some((a) => INT_PARAMS.has(a.param) && parseValues(a.text).some((v) => !Number.isInteger(v)))
+      ? "Integer-valued sweep parameters cannot contain fractional values."
+    : parsedAxes.some((a) => a.values.length === 0) ? "Every axis needs at least one valid value."
+    : new Set(parsedAxes.map((a) => a.param)).size !== parsedAxes.length ? "Sweep parameters must be different."
+    : null;
+  const valid = !!name.trim() && !validationError && memberCount >= 2 && memberCount <= 200
+    && (base?.target_kind !== "mixture" || base.components.length > 0);
 
   if (!meta || !base) return <p className="muted">loading…</p>;
 
@@ -86,12 +129,26 @@ export default function NewSweep() {
     setVariants(variants.map((v, k) => (k === i ? { ...v, ...patch } : v)));
   const setOverride = (i: number, key: string, value: any) =>
     setVariant(i, { overrides: { ...variants[i].overrides, [key]: value } });
+  const setVariantSampler = (i: number, sampler: RunConfig["sampler"]) => {
+    const current = variants[i].overrides;
+    const next: Partial<RunConfig> = { sampler };
+    if (sampler !== "ula") next.epsilon = current.epsilon ?? 1;
+    if (sampler === "mollmetric") {
+      next.integrator = current.integrator ?? "auto";
+      next.n_samples = current.n_samples ?? 3;
+      next.integrator_seed = current.integrator_seed ?? null;
+    }
+    setVariant(i, { overrides: next });
+  };
 
   const submit = async () => {
     setBusy(true);
     setError(null);
     try {
-      const { slug } = await api.createSweep({ name, base, axes: parsedAxes, variants });
+      if (validationError) throw new Error(validationError);
+      const { slug } = await api.createSweep(mode === "tuples"
+        ? { name, base, mode, axes: [], tuples: { params: tupleParams, values: tupleValidation.values }, variants }
+        : { name, base, mode, axes: parsedAxes, tuples: null, variants });
       nav(`/sweeps/${slug}`);
     } catch (e: any) {
       setError(e.message);
@@ -99,7 +156,7 @@ export default function NewSweep() {
     }
   };
 
-  const sweptParams = new Set(parsedAxes.map((a) => a.param));
+  const sweptParams = new Set(mode === "tuples" ? tupleParams : parsedAxes.map((a) => a.param));
 
   return (
     <div>
@@ -108,7 +165,7 @@ export default function NewSweep() {
 
       <div className="card">
         <section className="fsec">
-          <h3>Identity &amp; base config</h3>
+          <h3>Identity</h3>
           <div className="grid c2">
             <label>
               <span className="lbl">Sweep name</span>
@@ -124,20 +181,90 @@ export default function NewSweep() {
             </label>
           </div>
           <p className="muted" style={{ margin: "12px 0 8px" }}>
-            Shared settings for every member (swept params and variant overrides win):
+            Start from defaults or an existing run, then set the shared configuration below.
+            Swept parameters and variant settings take precedence.
           </p>
+        </section>
+
+        <section className="fsec">
+          <h3>Final (target) distribution</h3>
+          <div className="grid c2" style={{ marginBottom: 12 }}>
+            <label>
+              <span className="lbl">distribution</span>
+              <select value={base.target_kind} onChange={(e) => {
+                const target_kind = e.target.value as RunConfig["target_kind"];
+                setB({
+                  target_kind,
+                  components: target_kind === "mixture" && base.components.length === 0
+                    ? MIX_DEFAULTS.slice(0, 3) : base.components,
+                });
+              }}>
+                <option value="gaussian">gaussian</option>
+                <option value="mixture">mixture</option>
+              </select>
+            </label>
+          </div>
+          {base.target_kind === "gaussian" ? (
+            <div className="grid c2">
+              {num("target_mean", "final mean")}
+              {num("target_cov", "final covariance")}
+            </div>
+          ) : (
+            <>
+              <p className="muted">Each scalar mean and covariance is broadcast across all dimensions.</p>
+              {base.components.map((comp, k) => (
+                <div className="comp" key={k}>
+                  <span className="idx">{k + 1}</span>
+                  <label><span className="lbl">mean</span>
+                    <input type="number" step="any" value={comp.mean} onChange={(e) => {
+                      const components = [...base.components];
+                      components[k] = { ...comp, mean: Number(e.target.value) };
+                      setB({ components });
+                    }} /></label>
+                  <label><span className="lbl">covariance</span>
+                    <input type="number" step="any" min={1e-6} value={comp.cov} onChange={(e) => {
+                      const components = [...base.components];
+                      components[k] = { ...comp, cov: Number(e.target.value) };
+                      setB({ components });
+                    }} /></label>
+                  <label><span className="lbl">weight</span>
+                    <input type="number" step="any" min={1e-6} value={comp.weight} onChange={(e) => {
+                      const components = [...base.components];
+                      components[k] = { ...comp, weight: Number(e.target.value) };
+                      setB({ components });
+                    }} /></label>
+                  <button onClick={() => setB({ components: base.components.filter((_, j) => j !== k) })}
+                    disabled={base.components.length <= 1}>remove</button>
+                </div>
+              ))}
+              <button className="ghost-add" disabled={base.components.length >= 5}
+                onClick={() => setB({
+                  components: [...base.components, MIX_DEFAULTS[base.components.length % MIX_DEFAULTS.length]],
+                })}>+ component</button>
+            </>
+          )}
+        </section>
+
+        <section className="fsec">
+          <h3>Initial distribution &amp; dynamics</h3>
           <div className="grid c4">
             {num("dimension", "dimension", 1)}
             {num("count", "particles", 500)}
             {num("steps", "steps", 1)}
             {num("step_size", "step size")}
           </div>
-          <div className="grid c4" style={{ marginTop: 10 }}>
-            {num("target_cov", "target cov")}
-            {sel("initial", "initial", meta.initials)}
-            {num("report", "report interval", 1)}
-            {sel("device", "device", meta.devices)}
+          <div className="grid c3" style={{ marginTop: 12 }}>
+            {sel("initial", "initial distribution", meta.initials)}
+            {num("initial_mean", "initial mean")}
+            {num("initial_cov", "initial covariance")}
           </div>
+          <details style={{ marginTop: 12 }}>
+            <summary className="muted">Step-size warmup (optional)</summary>
+            <div className="grid c2" style={{ marginTop: 8 }}>
+              {num("warmup_size", "warmup step size (0 = off)")}
+              {num("warmup_steps", "warmup steps", 1)}
+            </div>
+          </details>
         </section>
 
         <section className="fsec">
@@ -155,27 +282,39 @@ export default function NewSweep() {
                   <label>
                     <span className="lbl">sampler</span>
                     <select value={(v.overrides.sampler as string) ?? "mollmetric"}
-                      onChange={(e) => setOverride(i, "sampler", e.target.value)}>
+                      onChange={(e) => setVariantSampler(i, e.target.value as RunConfig["sampler"])}>
                       {meta.samplers.map((s) => <option key={s}>{s}</option>)}
                     </select>
                   </label>
-                  <label className={sweptParams.has("epsilon") ? "dim" : ""}>
-                    <span className="lbl">epsilon</span>
-                    <input type="number" step="any" value={(v.overrides.epsilon as number) ?? 1}
-                      onChange={(e) => setOverride(i, "epsilon", Number(e.target.value))} />
-                  </label>
-                  <label>
-                    <span className="lbl">integrator</span>
-                    <select value={(v.overrides.integrator as string) ?? "auto"}
-                      onChange={(e) => setOverride(i, "integrator", e.target.value)}>
-                      {meta.integrators.map((s) => <option key={s}>{s}</option>)}
-                    </select>
-                  </label>
-                  <label className={sweptParams.has("n_samples") ? "dim" : ""}>
-                    <span className="lbl">n_samples</span>
-                    <input type="number" step={1} value={(v.overrides.n_samples as number) ?? 3}
-                      onChange={(e) => setOverride(i, "n_samples", Number(e.target.value))} />
-                  </label>
+                  {v.overrides.sampler !== "ula" && (
+                    <label className={sweptParams.has("epsilon") ? "dim" : ""}>
+                      <span className="lbl">epsilon</span>
+                      <input type="number" step="any" value={(v.overrides.epsilon as number) ?? 1}
+                        onChange={(e) => setOverride(i, "epsilon", Number(e.target.value))} />
+                    </label>
+                  )}
+                  {v.overrides.sampler === "mollmetric" && <>
+                    <label>
+                      <span className="lbl">integrator</span>
+                      <select value={(v.overrides.integrator as string) ?? "auto"}
+                        onChange={(e) => setOverride(i, "integrator", e.target.value)}>
+                        {meta.integrators.map((s) => <option key={s}>{s}</option>)}
+                      </select>
+                    </label>
+                    <label className={sweptParams.has("n_samples") ? "dim" : ""}>
+                      <span className="lbl">integration samples</span>
+                      <input type="number" step={1} min={1} value={(v.overrides.n_samples as number) ?? 3}
+                        onChange={(e) => setOverride(i, "n_samples", Number(e.target.value))} />
+                    </label>
+                    {["auto", "sobol"].includes((v.overrides.integrator as string) ?? "auto") && (
+                      <label>
+                        <span className="lbl">Sobol seed (blank = random)</span>
+                        <input className="mono" value={(v.overrides.integrator_seed as number | null) ?? ""}
+                          placeholder="random" onChange={(e) => setOverride(i, "integrator_seed",
+                            e.target.value.trim() === "" ? null : Number(e.target.value))} />
+                      </label>
+                    )}
+                  </>}
                 </div>
                 {variants.length > 2 && (
                   <button onClick={() => setVariants(variants.filter((_, k) => k !== i))}>
@@ -193,7 +332,26 @@ export default function NewSweep() {
         </section>
 
         <section className="fsec">
-          <h3>Swept axes</h3>
+          <h3>Output &amp; execution</h3>
+          <div className="grid c3">
+            {sel("scale", "plot scale (y-x)", meta.scales)}
+            {num("report", "MMD report interval", 1)}
+            {sel("device", "device", meta.devices)}
+          </div>
+          <p className="muted" style={{ margin: "10px 0 0" }}>
+            Sweep members do not render flow animations.
+          </p>
+        </section>
+
+        <section className="fsec">
+          <h3>Sweep combinations</h3>
+          <div className="toggle-group" style={{ marginBottom: 14 }}>
+            <button className={mode === "cartesian" ? "on" : ""} onClick={() => setMode("cartesian")}>Full grid</button>
+            <button className={mode === "tuples" ? "on" : ""} onClick={() => setMode("tuples")}>Paired tuples</button>
+          </div>
+          <p className="muted">{mode === "cartesian" ? "Test every combination of the selected values."
+            : "Test only the explicitly listed parameter pairs."}</p>
+          {mode === "cartesian" ? <>
           {axes.map((a, i) => (
             <div className="grid c3" key={i} style={{ marginBottom: 10 }}>
               <label>
@@ -250,6 +408,29 @@ export default function NewSweep() {
               setAxes(axes.map((x, k) => k === i ? { ...x, text: vals.join(", ") } : x));
             }}>Fill</button>
           </div>
+          </> : <>
+            <div className="grid c2" style={{ marginBottom: 10 }}>
+              {[0, 1].map((i) => (
+                <label key={i}><span className="lbl">parameter {i + 1}</span>
+                  <select value={tupleParams[i]} onChange={(e) => {
+                    const next: [string, string] = [...tupleParams]; next[i] = e.target.value; setTupleParams(next);
+                  }}>{meta.sweepable_params.map((p) => <option key={p}>{p}</option>)}</select>
+                </label>
+              ))}
+            </div>
+            {tupleRows.map((row, i) => (
+              <div className="grid c3" key={row.id} style={{ marginBottom: 10 }}>
+                <label><span className="lbl">{tupleParams[0]}</span><input className="mono" inputMode="decimal"
+                  value={row.first} onChange={(e) => setTupleRows(tupleRows.map((r, k) => k === i ? { ...r, first: e.target.value } : r))} /></label>
+                <label><span className="lbl">{tupleParams[1]}</span><input className="mono" inputMode="decimal"
+                  value={row.second} onChange={(e) => setTupleRows(tupleRows.map((r, k) => k === i ? { ...r, second: e.target.value } : r))} /></label>
+                <div style={{ alignSelf: "end" }}><button onClick={() => setTupleRows(tupleRows.filter((_, k) => k !== i))}>remove pair</button></div>
+              </div>
+            ))}
+            <button className="ghost-add" onClick={() => setTupleRows([...tupleRows,
+              { id: crypto.randomUUID(), first: "", second: "" }])}>+ add pair</button>
+            {tupleValidation.error && <div className="note error" style={{ marginTop: 10 }}>{tupleValidation.error}</div>}
+          </>}
         </section>
       </div>
 
@@ -259,7 +440,8 @@ export default function NewSweep() {
         </button>
         <span className={`muted mono ${memberCount > 200 ? "mmd-bad" : ""}`}>
           {memberCount} runs = {variants.length} variant(s)
-          {parsedAxes.map((a) => ` × ${a.values.length} ${a.param}`)}
+          {mode === "tuples" ? ` × ${tupleValidation.values.length} paired point(s)`
+            : parsedAxes.map((a) => ` × ${a.values.length} ${a.param}`)}
         </span>
         {memberCount > 50 && memberCount <= 200 && (
           <span className="muted">large sweep — this will take a while (runs are serial)</span>
