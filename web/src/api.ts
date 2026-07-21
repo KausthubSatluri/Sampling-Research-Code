@@ -37,6 +37,12 @@ export interface RunSummary {
   artifacts: string[];
 }
 
+export interface SweepParam {
+  key: string;
+  label: string;
+  kind: "int" | "float";
+}
+
 export interface Meta {
   devices: string[];
   samplers: string[];
@@ -45,6 +51,7 @@ export interface Meta {
   scales: string[];
   max_integration_nodes: number;
   sweepable_params: string[];
+  sweep_params: SweepParam[];
   auto_resolves_to: string;
   defaults: RunConfig;
 }
@@ -79,6 +86,8 @@ export interface SweepConfig {
   axes: SweepAxis[];
   tuples?: SweepTupleSpec | null;
   variants: SweepVariant[];
+  /** Hold total flow time constant: each member gets steps = flow_time / step_size. */
+  flow_time?: number | null;
 }
 
 export interface SweepMember {
@@ -100,6 +109,7 @@ export interface SweepInfo {
   variants: SweepVariant[];
   base: RunConfig;
   members: SweepMember[];
+  flow_time?: number | null;
 }
 
 export interface SweepListItem {
@@ -153,10 +163,16 @@ export const api = {
   prefill: (name: string) =>
     req<{ config: RunConfig; notes: string[] }>(`/api/runs/${encodeURIComponent(name)}/prefill`),
   deleteRuns: (names: string[]) =>
-    req<{ deleted: string[] }>("/api/runs", {
+    req<{ deleted: string[]; deleted_sweeps: string[] }>("/api/runs", {
       method: "DELETE",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ names }),
+    }),
+  renameRun: (oldName: string, name: string) =>
+    req<{ old_name: string; name: string }>(`/api/runs/${encodeURIComponent(oldName)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name }),
     }),
   submitJob: (config: RunConfig) =>
     req<{ id: string }>("/api/jobs", {
@@ -174,13 +190,19 @@ export const api = {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(config),
     }),
-  sweepResults: (slug: string, thresholdMult: number) =>
-    req<SweepResults>(`/api/sweeps/${encodeURIComponent(slug)}/results?threshold_mult=${thresholdMult}`),
+  // thresholdAbs wins over thresholdMult server-side; use it when the variants differ
+  // enough in accuracy that "mult x best final" is out of reach for the weaker one.
+  sweepResults: (slug: string, thresholdMult: number, thresholdAbs?: number | null) =>
+    req<SweepResults>(`/api/sweeps/${encodeURIComponent(slug)}/results?`
+      + (thresholdAbs != null ? `threshold_abs=${thresholdAbs}`
+        : `threshold_mult=${thresholdMult}`)),
   cancelSweep: (slug: string) =>
     req<{ cancelled_members: number }>(`/api/sweeps/${encodeURIComponent(slug)}/cancel`, { method: "POST" }),
   deleteSweep: (slug: string, withRuns: boolean) =>
-    req<{ deleted_sweep: string; deleted_runs: string[] }>(
+    req<{ deleted_sweep: string; deleted_runs: string[]; cancelled_members: number }>(
       `/api/sweeps/${encodeURIComponent(slug)}?with_runs=${withRuns}`, { method: "DELETE" }),
+  animateRun: (name: string) =>
+    req<{ id: string }>(`/api/runs/${encodeURIComponent(name)}/animate`, { method: "POST" }),
 };
 
 export function artifactUrl(name: string, file: string): string {

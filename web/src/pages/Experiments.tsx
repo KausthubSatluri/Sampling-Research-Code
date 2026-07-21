@@ -16,6 +16,7 @@ export default function Experiments() {
   const [detail, setDetail] = useState<string | null>(
     (loc.state as any)?.detail ?? null);
   const [confirmDelete, setConfirmDelete] = useState<string[] | null>(null);
+  const [rename, setRename] = useState<{ oldName: string; name: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
@@ -50,6 +51,21 @@ export default function Experiments() {
     }
   };
 
+  const doRename = async () => {
+    if (!rename) return;
+    try {
+      const result = await api.renameRun(rename.oldName, rename.name.trim());
+      setSelection({ [result.name]: true });
+      setCompare((current) => current.map((name) =>
+        name === result.old_name ? result.name : name));
+      setDetail((current) => current === result.old_name ? result.name : current);
+      setRename(null);
+      await refresh();
+    } catch (e: any) {
+      setError(e.message);
+    }
+  };
+
   return (
     <div>
       <h1>Experiments</h1>
@@ -64,6 +80,10 @@ export default function Experiments() {
             <button onClick={refresh}>↻ Refresh</button>
             <button disabled={selected.length !== 1} onClick={() => setDetail(selected[0])}>
               👁 Details
+            </button>
+            <button disabled={selected.length !== 1}
+                    onClick={() => setRename({ oldName: selected[0], name: selected[0] })}>
+              ✎ Rename…
             </button>
             <button disabled={selected.length === 0} onClick={() => setCompare(selected)}>
               ⇄ Compare selected
@@ -97,7 +117,7 @@ export default function Experiments() {
                   </select>
                 </label>
               </div>
-              <RunDetail run={detailRun} />
+              <RunDetail run={detailRun} onAnimated={refresh} />
             </>
           )}
         </>
@@ -107,12 +127,34 @@ export default function Experiments() {
         <div className="modal-backdrop" onClick={() => setConfirmDelete(null)}>
           <div className="modal" onClick={(e) => e.stopPropagation()}>
             <p>Permanently delete <b>{confirmDelete.length}</b> run(s)?</p>
-            <p className="muted">{confirmDelete.join(", ")}</p>
+            <p className="muted modal-scroll">{confirmDelete.join(", ")}</p>
             <div className="bar">
               <button className="danger" onClick={doDelete}>Yes, delete</button>
               <button onClick={() => setConfirmDelete(null)}>Cancel</button>
             </div>
           </div>
+        </div>
+      )}
+
+      {rename && (
+        <div className="modal-backdrop" onClick={() => setRename(null)}>
+          <form className="modal" onClick={(e) => e.stopPropagation()}
+                onSubmit={(e) => { e.preventDefault(); void doRename(); }}>
+            <label>
+              <span className="lbl">Rename {rename.oldName}</span>
+              <input autoFocus value={rename.name}
+                     onChange={(e) => setRename({ ...rename, name: e.target.value })}
+                     onFocus={(e) => e.target.select()} />
+            </label>
+            <p className="muted">This changes the run identifier and its experiment folder.</p>
+            <div className="bar">
+              <button className="primary" type="submit"
+                      disabled={!rename.name.trim() || rename.name.trim() === rename.oldName}>
+                Rename
+              </button>
+              <button type="button" onClick={() => setRename(null)}>Cancel</button>
+            </div>
+          </form>
         </div>
       )}
     </div>

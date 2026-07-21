@@ -46,6 +46,46 @@ class SweepExpansionTests(unittest.TestCase):
         self.assertEqual(0.1, expansion.configs[0].epsilon)
         self.assertEqual([0.1, 0.25, 0.5], expansion.axes[0].values)
 
+    def test_flow_time_makes_steps_counteract_step_size(self):
+        config = SweepConfig(
+            name="held", base=base_config(), flow_time=100.0,
+            axes=[{"param": "epsilon", "values": [0.5, 1]},
+                  {"param": "step_size", "values": [1, 0.5, 0.05]}],
+            variants=[{"label": "a", "overrides": {}}],
+        )
+        with tempfile.TemporaryDirectory() as directory, \
+                patch.object(sweeps, "SWEEPS_ROOT", Path(directory)):
+            expansion = sweeps.expand(config)
+        derived = {(rc.step_size, rc.steps) for rc in expansion.configs}
+        self.assertEqual({(1, 100), (0.5, 200), (0.05, 2000)}, derived)
+        # every member simulates the same interval, which is the point of the field
+        for rc in expansion.configs:
+            self.assertAlmostEqual(100.0, rc.steps * rc.step_size)
+
+    def test_flow_time_overrides_a_variant_and_survives_the_index(self):
+        config = SweepConfig(
+            name="held2", base=base_config(), flow_time=10.0,
+            axes=[{"param": "step_size", "values": [0.5]}],
+            variants=[{"label": "a", "overrides": {"steps": 7}}],
+        )
+        with tempfile.TemporaryDirectory() as directory, \
+                patch.object(sweeps, "SWEEPS_ROOT", Path(directory)):
+            expansion = sweeps.expand(config)
+            self.assertEqual(20, expansion.configs[0].steps)
+            sweeps.save_index(config, expansion)
+            self.assertEqual(10.0, sweeps.info("held2").flow_time)
+
+    def test_flow_time_beyond_the_step_cap_is_rejected(self):
+        config = SweepConfig(
+            name="toomany", base=base_config(), flow_time=1000.0,
+            axes=[{"param": "step_size", "values": [0.001]}],
+            variants=[{"label": "a", "overrides": {}}],
+        )
+        with tempfile.TemporaryDirectory() as directory, \
+                patch.object(sweeps, "SWEEPS_ROOT", Path(directory)):
+            with self.assertRaisesRegex(sweeps.SweepError, "above the cap"):
+                sweeps.expand(config)
+
     def test_rejects_fractional_integer_nonfinite_and_normalized_duplicates(self):
         cases = [
             ({"params": ["steps", "epsilon"], "values": [[1.5, 0.1]]}, "integer"),
@@ -198,6 +238,64 @@ class SweepExpansionTests(unittest.TestCase):
             raw = json.loads((Path(directory) / "partial.json").read_text())
             self.assertEqual("job-1", raw["members"][0]["job_id"])
             self.assertIn("enqueue failed", raw["members"][1]["error"])
+
+    def test_registry_derives_sweepable_and_int_params(self):
+        from server import schemas
+        self.assertIn("target_mean", schemas.SWEEPABLE_PARAMS)
+        self.assertIn("initial_mean", schemas.SWEEPABLE_PARAMS)
+        self.assertEqual(schemas.SWEEPABLE_PARAMS, tuple(p.key for p in schemas.SWEEP_PARAMS))
+        self.assertEqual(schemas.INT_PARAMS,
+                         frozenset(p.key for p in schemas.SWEEP_PARAMS if p.kind == "int"))
+        # newly added mean params are floats, so they must not be integer-constrained
+        self.assertNotIn("target_mean", schemas.INT_PARAMS)
+        self.assertNotIn("initial_mean", schemas.INT_PARAMS)
+        # sweeps.py must share the exact same object, not a stale copy
+        self.assertIs(sweeps.INT_PARAMS, schemas.INT_PARAMS)
+
+    def test_sweep_new_float_param_with_negative_values(self):
+        config = SweepConfig(
+            name="means", base=base_config(),
+            axes=[{"param": "target_mean", "values": [-2, 0, 2]}],
+            variants=[{"label": "a", "overrides": {}}, {"label": "b", "overrides": {}}],
+        )
+        with tempfile.TemporaryDirectory() as directory, \
+                patch.object(sweeps, "SWEEPS_ROOT", Path(directory)):
+            expansion = sweeps.expand(config)
+        self.assertEqual(6, len(expansion.members))
+        names = [m.run for m in expansion.members]
+        self.assertEqual(len(names), len(set(names)))  # negative/zero coords stay unique
+        self.assertEqual(-2.0, expansion.configs[0].target_mean)
+
+    def test_single_variant_sweep_expands(self):
+        config = SweepConfig(
+            name="solo", base=base_config(),
+            axes=[{"param": "dimension", "values": [2, 3, 4]}],
+            variants=[{"label": "only", "overrides": {}}],  # min_length is now 1
+        )
+        with tempfile.TemporaryDirectory() as directory, \
+                patch.object(sweeps, "SWEEPS_ROOT", Path(directory)):
+            expansion = sweeps.expand(config)
+        self.assertEqual(3, len(expansion.members))
+        self.assertEqual({"only"}, {m.variant for m in expansion.members})
+
+    def test_over_budget_member_error_names_the_member(self):
+        from fastapi import HTTPException
+        from server import main
+
+        # base defaults: sampler=mollmetric, integrator=auto, dimension=2. n_samples=700
+        # gives 700**2 = 490000 nodes, above MAX_INTEGRATION_NODES (390625).
+        config = SweepConfig(
+            name="overbudget", base=base_config(),
+            axes=[{"param": "n_samples", "values": [3, 700]}],
+            variants=[{"label": "moll", "overrides": {}}],
+        )
+        with tempfile.TemporaryDirectory() as directory, \
+                patch.object(sweeps, "SWEEPS_ROOT", Path(directory)):
+            with self.assertRaises(HTTPException) as ctx:
+                main.create_sweep(config)
+        self.assertEqual(422, ctx.exception.status_code)
+        self.assertIn("member", str(ctx.exception.detail))
+        self.assertIn("n_samples-700", str(ctx.exception.detail))
 
 
 if __name__ == "__main__":

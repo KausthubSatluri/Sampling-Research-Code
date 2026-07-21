@@ -25,9 +25,10 @@ JobStatus = Literal["queued", "running", "done", "failed", "cancelled"]
 
 
 class Job:
-    def __init__(self, config: RunConfig):
+    def __init__(self, config: RunConfig, mode: str = "run"):
         self.id = uuid.uuid4().hex[:12]
         self.config = config
+        self.mode = mode            # "run" or "animate" (re-render GIFs for an existing run)
         self.status: JobStatus = "queued"
         self.step = 0
         self.total = config.steps
@@ -68,8 +69,8 @@ class JobManager:
         threading.Thread(target=self._worker, daemon=True).start()
 
     # ------------------------------------------------------------- public API
-    def submit(self, config: RunConfig) -> Job:
-        job = Job(config)
+    def submit(self, config: RunConfig, mode: str = "run") -> Job:
+        job = Job(config, mode=mode)
         with self.lock:
             self.jobs[job.id] = job
             self.queue.append(job)
@@ -143,10 +144,12 @@ class JobManager:
         cfg_file = Path(cfg_name)
         cfg_file.write_text(job.config.model_dump_json())
         out_dir = EXPERIMENTS_ROOT / job.config.name
+        cmd = [sys.executable, "-m", "server.runner", str(cfg_file)]
+        if job.mode == "animate":
+            cmd.append("--animate")
         try:
             job.proc = subprocess.Popen(
-                [sys.executable, "-m", "server.runner", str(cfg_file)],
-                cwd=REPO_ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                cmd, cwd=REPO_ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                 text=True)
             assert job.proc.stdout is not None and job.proc.stderr is not None
             stderr_lines: list[str] = []

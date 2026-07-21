@@ -115,7 +115,15 @@ class Experiment:
                 c0.append(snap(X[:, 0]))
                 c1.append(snap(X[:, 1]))
             if (step + 1) % report == 0 or step + 1 == self.steps:
-                distance = self.metric.distance(X, device).item()
+                # The MMD is a difference of nearly equal O(1) terms, so in float32 it
+                # quantizes at 2**-23 ~ 1.2e-7 -- above the accuracy the samplers reach
+                # (MollMetric gets to ~1e-12 here).  Always evaluate it on CPU in
+                # float64, leaving the sampler state and all optimization work on the
+                # run device.  float32 particle positions are not the limit: dynamics in
+                # float32 vs float64 agree to 0.4% at MMD^2 = 1e-11.
+                metric_X = X.detach().cpu().to(torch.float64)
+                metric_device = "cpu"
+                distance = self.metric.distance(metric_X, metric_device).item()
                 recorded_steps.append(step + 1)
                 metric_history.append(distance)
                 if progress_callback is not None:
@@ -226,3 +234,31 @@ class Experiment:
         from . import flow_viz
         flow_viz.render_all(self, which=which, device=device, record=self.flow_record,
                             stage_callback=stage_callback)
+
+    def render_animation(self, which: str = "all", device: str = "cpu", report: int = 1,
+                         progress_callback: Callable[[int, int, float], None] | None = None,
+                         stage_callback: Callable[[str], None] | None = None):
+        """Re-render the flow GIFs for an already-completed run, in place.
+
+        The per-step particle positions the animation needs are never persisted, so we
+        re-simulate the first step size (the only one run() ever captures) through the
+        real optimize path — deterministic under SEED, so this reproduces the animation a
+        fresh animated run would have made. Non-destructive: writes only the GIFs plus the
+        manifest's `animated` flag, never the MMD curves or mmd_over_time.png.
+        """
+        if self.dimension < 2:
+            raise ValueError("animations project two coordinates; need dimension >= 2")
+        torch.manual_seed(SEED)
+        size = self.step_size[0] if isinstance(self.step_size, list) else self.step_size
+        self.optimize(size, device, report=report, capture=True,
+                      progress_callback=progress_callback)
+        self.animate(which, device, stage_callback=stage_callback)
+        # Flip the manifest's `animated` flag, preserving every other key. This also bumps
+        # run.json's mtime, which the summary cache keys on, so the new GIFs surface.
+        path = os.path.join(self.output_dir, "run.json")
+        if os.path.exists(path):
+            with open(path) as f:
+                manifest = json.load(f)
+            manifest["animated"] = True
+            with open(path, "w") as f:
+                json.dump(manifest, f)

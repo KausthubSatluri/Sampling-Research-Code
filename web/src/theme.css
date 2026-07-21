@@ -295,7 +295,13 @@ details summary { cursor: pointer; }
 .modal {
   background: var(--bg2); border: 1px solid var(--border-hi); border-radius: 14px;
   padding: 22px; max-width: 480px; box-shadow: var(--shadow);
+  display: flex; flex-direction: column;
+  max-height: calc(100vh - 40px);
 }
+/* Scrollable region inside a modal: shrinks and scrolls so the action bar below
+   it stays on screen no matter how long the content is. min-height:0 is required
+   for a flex child to shrink past its content height. */
+.modal-scroll { min-height: 0; overflow-y: auto; }
 
 .toggle-group {
   display: inline-flex; border: 1px solid var(--border-hi); border-radius: 9px;

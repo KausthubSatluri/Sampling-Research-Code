@@ -11,14 +11,12 @@ from pathlib import Path
 from .jobs import manager
 from pydantic import ValidationError
 
-from .schemas import (MAX_SWEEP_MEMBERS, SWEEPABLE_PARAMS, MemberResult, RunConfig,
-                      SweepAxis, SweepConfig, SweepInfo, SweepListItem, SweepMember,
-                      SweepMode, SweepResults)
+from .schemas import (INT_PARAMS, MAX_RUN_STEPS, MAX_SWEEP_MEMBERS, SWEEPABLE_PARAMS,
+                      MemberResult, RunConfig, SweepAxis, SweepConfig, SweepInfo,
+                      SweepListItem, SweepMember, SweepMode, SweepResults)
 from .store import EXPERIMENTS_ROOT, load_manifest, slugify
 
 SWEEPS_ROOT = EXPERIMENTS_ROOT / "_sweeps"
-
-INT_PARAMS = {"count", "steps", "n_samples", "dimension", "warmup_steps", "report"}
 
 
 def _fmt_val(v: float) -> str:
@@ -131,6 +129,16 @@ def expand(config: SweepConfig) -> SweepExpansion:
             merged = config.base.model_dump()
             merged.update(variant.overrides)
             merged.update(coords)
+            # Derived last, so it sees the axis value of step_size rather than the base
+            # one: steps and step_size counteract to keep total flow time constant.
+            if config.flow_time is not None:
+                steps = max(1, round(config.flow_time / merged["step_size"]))
+                if steps > MAX_RUN_STEPS:
+                    raise SweepError(
+                        f"flow_time {config.flow_time:g} at step_size "
+                        f"{merged['step_size']:g} needs {steps:,} steps, above the cap "
+                        f"of {MAX_RUN_STEPS:,}")
+                merged["steps"] = steps
             merged["name"] = member_name(slug, variant.label, coords)
             merged["animate"] = False  # never render gifs for grid members
             try:
@@ -155,6 +163,7 @@ def save_index(config: SweepConfig, expansion: SweepExpansion) -> None:
         "base": config.base.model_dump(),
         "axes": [a.model_dump() for a in expansion.axes],
         "tuples": config.tuples.model_dump() if config.tuples is not None else None,
+        "flow_time": config.flow_time,
         "variants": [v.model_dump() for v in config.variants],
         "members": [m.model_dump(exclude={"status"}) for m in expansion.members],
     }
@@ -237,7 +246,8 @@ def info(slug: str) -> SweepInfo | None:
     return SweepInfo(slug=idx["slug"], name=idx["name"], created=idx["created"],
                      mode=idx.get("mode", "cartesian"), axes=idx["axes"],
                      tuples=idx.get("tuples"), variants=idx["variants"],
-                     base=RunConfig(**idx["base"]), members=members)
+                     base=RunConfig(**idx["base"]), members=members,
+                     flow_time=idx.get("flow_time"))
 
 
 def list_sweeps() -> list[SweepListItem]:
@@ -278,6 +288,74 @@ def delete(slug: str) -> tuple[list[str], bool]:
     idx = load_index(slug) or {"members": []}
     p.unlink()
     return [m["run"] for m in idx["members"]], True
+
+
+def rename_member_references(old_name: str, new_name: str) -> list[str]:
+    """Replace a run identifier in every sweep index, rolling back on failure."""
+    if not SWEEPS_ROOT.exists() or old_name == new_name:
+        return []
+
+    changes: list[tuple[Path, str, dict]] = []
+    for path in sorted(SWEEPS_ROOT.glob("*.json")):
+        try:
+            original = path.read_text()
+            index = json.loads(original)
+        except (json.JSONDecodeError, OSError) as exc:
+            raise SweepError(f"cannot safely update sweep index {path.name!r}") from exc
+        matched = False
+        for member in index.get("members", []):
+            if member.get("run") == old_name:
+                member["run"] = new_name
+                matched = True
+        if matched:
+            changes.append((path, original, index))
+
+    written: list[tuple[Path, str]] = []
+    try:
+        for path, original, index in changes:
+            _write_index(path.stem, index)
+            written.append((path, original))
+    except Exception:
+        rollback_errors = []
+        for path, original in reversed(written):
+            try:
+                temp = path.with_suffix(".tmp")
+                temp.write_text(original)
+                temp.replace(path)
+            except OSError as exc:
+                rollback_errors.append(exc)
+        if rollback_errors:
+            raise RuntimeError("failed to restore sweep indexes after rename failure") \
+                from rollback_errors[0]
+        raise
+    return [path.stem for path, _original, _index in changes]
+
+
+def prune_orphaned(deleted_runs: list[str]) -> list[str]:
+    """Drop sweep indices left dangling after their runs were deleted.
+
+    Only sweeps that contained one of ``deleted_runs`` are considered, and a sweep
+    is removed only when none of its members survive: no member still has a
+    run.json on disk and none is queued or running.  This keeps sweeps that are
+    still executing or only partially deleted.  Returns the removed slugs."""
+    if not SWEEPS_ROOT.exists():
+        return []
+    deleted = set(deleted_runs)
+    active = manager.active_or_queued_names()
+    removed: list[str] = []
+    for p in sorted(SWEEPS_ROOT.glob("*.json")):
+        idx = load_index(p.stem)
+        if idx is None:
+            continue
+        member_runs = [m["run"] for m in idx["members"]]
+        if deleted.isdisjoint(member_runs):
+            continue
+        survives = any((EXPERIMENTS_ROOT / run / "run.json").exists() or run in active
+                       for run in member_runs)
+        if not survives:
+            p.unlink(missing_ok=True)
+            removed.append(idx["slug"])
+    return removed
 
 
 # ------------------------------------------------------------------- results

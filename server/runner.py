@@ -53,6 +53,17 @@ def main() -> int:
     def on_stage(msg: str) -> None:
         emit({"type": "stage", "msg": msg})
 
+    # --animate: re-render GIFs for an existing run in place, without re-running it.
+    if "--animate" in sys.argv[2:]:
+        try:
+            exp.render_animation(device=c["device"], report=c["report"],
+                                 progress_callback=on_progress, stage_callback=on_stage)
+        except Exception as e:
+            emit({"type": "error", "message": f"{type(e).__name__}: {e}"})
+            return 1
+        emit({"type": "done", "final_mmd": None})
+        return 0
+
     try:
         runs = exp.run(animate=c["animate"], device=c["device"], report=c["report"],
                        progress_callback=on_progress, stage_callback=on_stage)

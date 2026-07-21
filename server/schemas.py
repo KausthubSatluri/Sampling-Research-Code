@@ -4,6 +4,7 @@ from typing import Literal, Optional
 from pydantic import BaseModel, Field, model_validator
 
 MAX_INTEGRATION_NODES = 390_625
+MAX_RUN_STEPS = 100_000
 
 
 class MixtureComponent(BaseModel):
@@ -21,7 +22,7 @@ class RunConfig(BaseModel):
     components: list[MixtureComponent] = []
     dimension: int = Field(default=2, ge=1, le=100)
     count: int = Field(default=10_000, ge=10, le=100_000)
-    steps: int = Field(default=100, ge=1, le=100_000)
+    steps: int = Field(default=100, ge=1, le=MAX_RUN_STEPS)
     step_size: float = Field(default=1.0, gt=0)
     initial: Literal["lognormal", "gaussian"] = "lognormal"
     initial_mean: float = 0.0
@@ -64,8 +65,37 @@ class DeleteRequest(BaseModel):
     names: list[str]
 
 
-SWEEPABLE_PARAMS = ("epsilon", "step_size", "count", "steps", "n_samples", "dimension",
-                    "target_cov", "initial_cov", "warmup_size", "warmup_steps", "report")
+class RenameRequest(BaseModel):
+    name: str
+
+
+class SweepParamSpec(BaseModel):
+    key: str
+    label: str
+    kind: Literal["int", "float"]  # future: add "categorical" for typed axis values
+
+
+# Single source of truth for which RunConfig params can be swept and how their axis
+# values are typed. Frontends read this via /api/meta; the backend derives the flat
+# name tuple and the integer-valued set from it, so the two never drift apart.
+SWEEP_PARAMS: tuple[SweepParamSpec, ...] = (
+    SweepParamSpec(key="epsilon", label="epsilon", kind="float"),
+    SweepParamSpec(key="step_size", label="step size", kind="float"),
+    SweepParamSpec(key="count", label="particles", kind="int"),
+    SweepParamSpec(key="steps", label="steps", kind="int"),
+    SweepParamSpec(key="n_samples", label="integration samples", kind="int"),
+    SweepParamSpec(key="dimension", label="dimension", kind="int"),
+    SweepParamSpec(key="target_cov", label="target covariance", kind="float"),
+    SweepParamSpec(key="target_mean", label="target mean", kind="float"),
+    SweepParamSpec(key="initial_cov", label="initial covariance", kind="float"),
+    SweepParamSpec(key="initial_mean", label="initial mean", kind="float"),
+    SweepParamSpec(key="warmup_size", label="warmup step size", kind="float"),
+    SweepParamSpec(key="warmup_steps", label="warmup steps", kind="int"),
+    SweepParamSpec(key="report", label="MMD report interval", kind="int"),
+)
+
+SWEEPABLE_PARAMS = tuple(p.key for p in SWEEP_PARAMS)
+INT_PARAMS = frozenset(p.key for p in SWEEP_PARAMS if p.kind == "int")
 MAX_SWEEP_MEMBERS = 200
 
 
@@ -93,7 +123,10 @@ class SweepConfig(BaseModel):
     mode: SweepMode = "cartesian"
     axes: list[SweepAxis] = Field(default_factory=list, max_length=2)
     tuples: SweepTupleSpec | None = None
-    variants: list[SweepVariant] = Field(min_length=2, max_length=4)
+    variants: list[SweepVariant] = Field(min_length=1, max_length=4)
+    # Hold total flow time constant across a step_size axis: each member gets
+    # steps = flow_time / step_size, so every cell simulates the same interval.
+    flow_time: float | None = Field(default=None, gt=0)
 
     @model_validator(mode="after")
     def validate_shape(self) -> "SweepConfig":
@@ -129,6 +162,7 @@ class SweepInfo(BaseModel):
     variants: list[SweepVariant]
     base: RunConfig
     members: list[SweepMember]
+    flow_time: float | None = None
 
 
 class SweepListItem(BaseModel):

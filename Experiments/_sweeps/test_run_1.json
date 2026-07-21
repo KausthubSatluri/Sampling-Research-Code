@@ -1,0 +1,154 @@
+{
+ "slug": "test_run_1",
+ "name": "test run 1",
+ "created": "2026-07-20T16:12:15",
+ "mode": "cartesian",
+ "base": {
+  "name": "",
+  "target_kind": "gaussian",
+  "target_mean": 0.0,
+  "target_cov": 10.0,
+  "components": [],
+  "dimension": 2,
+  "count": 1000,
+  "steps": 150,
+  "step_size": 1.0,
+  "initial": "lognormal",
+  "initial_mean": 0.0,
+  "initial_cov": 1.0,
+  "sampler": "mollmetric",
+  "epsilon": 1.0,
+  "integrator": "auto",
+  "n_samples": 3,
+  "integrator_seed": null,
+  "scale": "lin-lin",
+  "warmup_size": 0.0,
+  "warmup_steps": 0,
+  "report": 1,
+  "device": "mps",
+  "animate": false
+ },
+ "axes": [
+  {
+   "param": "epsilon",
+   "values": [
+    0.25,
+    0.5,
+    1.0
+   ]
+  },
+  {
+   "param": "step_size",
+   "values": [
+    0.1,
+    0.5,
+    0.75
+   ]
+  }
+ ],
+ "tuples": null,
+ "variants": [
+  {
+   "label": "mollmetric",
+   "overrides": {
+    "sampler": "mollmetric",
+    "epsilon": 1,
+    "integrator": "auto",
+    "n_samples": 4,
+    "integrator_seed": null
+   }
+  }
+ ],
+ "members": [
+  {
+   "run": "test_run_1__mollmetric__epsilon-0p25__step_size-0p1",
+   "variant": "mollmetric",
+   "coords": {
+    "epsilon": 0.25,
+    "step_size": 0.1
+   },
+   "job_id": "42303aa85a82",
+   "error": null
+  },
+  {
+   "run": "test_run_1__mollmetric__epsilon-0p25__step_size-0p5",
+   "variant": "mollmetric",
+   "coords": {
+    "epsilon": 0.25,
+    "step_size": 0.5
+   },
+   "job_id": "8a0cc0d971b6",
+   "error": null
+  },
+  {
+   "run": "test_run_1__mollmetric__epsilon-0p25__step_size-0p75",
+   "variant": "mollmetric",
+   "coords": {
+    "epsilon": 0.25,
+    "step_size": 0.75
+   },
+   "job_id": "0cbc474ef2a2",
+   "error": null
+  },
+  {
+   "run": "test_run_1__mollmetric__epsilon-0p5__step_size-0p1",
+   "variant": "mollmetric",
+   "coords": {
+    "epsilon": 0.5,
+    "step_size": 0.1
+   },
+   "job_id": "8662d86e83de",
+   "error": null
+  },
+  {
+   "run": "test_run_1__mollmetric__epsilon-0p5__step_size-0p5",
+   "variant": "mollmetric",
+   "coords": {
+    "epsilon": 0.5,
+    "step_size": 0.5
+   },
+   "job_id": "a9a9f038fbec",
+   "error": null
+  },
+  {
+   "run": "test_run_1__mollmetric__epsilon-0p5__step_size-0p75",
+   "variant": "mollmetric",
+   "coords": {
+    "epsilon": 0.5,
+    "step_size": 0.75
+   },
+   "job_id": "f5e3b76beb17",
+   "error": null
+  },
+  {
+   "run": "test_run_1__mollmetric__epsilon-1__step_size-0p1",
+   "variant": "mollmetric",
+   "coords": {
+    "epsilon": 1.0,
+    "step_size": 0.1
+   },
+   "job_id": "77012a26d86e",
+   "error": null
+  },
+  {
+   "run": "test_run_1__mollmetric__epsilon-1__step_size-0p5",
+   "variant": "mollmetric",
+   "coords": {
+    "epsilon": 1.0,
+    "step_size": 0.5
+   },
+   "job_id": "cbe28ba6a81b",
+   "error": null
+  },
+  {
+   "run": "test_run_1__mollmetric__epsilon-1__step_size-0p75",
+   "variant": "mollmetric",
+   "coords": {
+    "epsilon": 1.0,
+    "step_size": 0.75
+   },
+   "job_id": "c82f23d9e164",
+   "error": null
+  }
+ ]
+}

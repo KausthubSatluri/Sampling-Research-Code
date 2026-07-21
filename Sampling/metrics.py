@@ -22,7 +22,7 @@ class Kernel:
 
     def sq_mahalanobis(self, A: torch.Tensor, B: torch.Tensor, var: torch.Tensor | None = None, device: str = "cpu"):
         var = self.var if var is None else var
-        var = var.to(device)
+        var = var.to(device=device, dtype=A.dtype)
         if var.dim() < 2:
             var = var.reshape(1, 1)
         A = A.reshape(-1, A.shape[-1])
@@ -57,9 +57,9 @@ class GaussianMMD(Metric):
 
     def distance(self, X: torch.Tensor, device: str = "cpu") -> torch.Tensor:
         N, d = X.shape
-        S = self.kernel.var.to(device)
-        target_mean = self.target.mean.to(device)
-        target_var = self.target.cov_matrix.to(device)
+        S = self.kernel.var.to(device=device, dtype=X.dtype)
+        target_mean = self.target.mean.to(device=device, dtype=X.dtype)
+        target_var = self.target.cov_matrix.to(device=device, dtype=X.dtype)
 
         def slogdet(cov):
             return torch.linalg.slogdet(cov)[1]
@@ -92,10 +92,11 @@ class GaussianMixtureMMD(Metric):
 
     def distance(self, X: torch.Tensor, device: str = "cpu") -> torch.Tensor:
         N, d = X.shape
-        S = self.kernel.var.to(device)
-        mus = torch.stack(self.target.means).to(device)
-        Sigmas = torch.stack(self.target.covs).to(device)
-        w = torch.log_softmax(torch.log(self.target.weights.to(device)), dim=0).exp()
+        S = self.kernel.var.to(device=device, dtype=X.dtype)
+        mus = torch.stack(self.target.means).to(device=device, dtype=X.dtype)
+        Sigmas = torch.stack(self.target.covs).to(device=device, dtype=X.dtype)
+        weights = self.target.weights.to(device=device, dtype=X.dtype)
+        w = torch.log_softmax(torch.log(weights), dim=0).exp()
         K = mus.shape[0]
 
         def slogdet(cov):

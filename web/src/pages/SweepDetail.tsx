@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import type { CSSProperties } from "react";
-import { api, type MemberResult, type SweepInfo } from "../api";
+import { api, jobEvents, type MemberResult, type SweepInfo } from "../api";
 import CompareChart from "../components/CompareChart";
 import { METRICS, SweepHeatmaps, SweepLineChart, type MetricKey } from "../components/SweepCharts";
 
@@ -12,12 +12,17 @@ export default function SweepDetail() {
   const [results, setResults] = useState<MemberResult[]>([]);
   const [metric, setMetric] = useState<MetricKey>("final_mmd");
   const [thresholdMult, setThresholdMult] = useState(2);
+  // blank = derive from the best final result; set = an absolute bar every variant is
+  // scored against, which is the only fair option when one variant is orders of
+  // magnitude more accurate and "mult x best final" is unreachable for the other.
+  const [thresholdAbs, setThresholdAbs] = useState("");
   const [threshold, setThreshold] = useState<number | null>(null);
   const [logX, setLogX] = useState(false);
   const [logY, setLogY] = useState(false);
   const [picked, setPicked] = useState<Record<string, number> | null>(null);
   const [confirm, setConfirm] = useState<null | "keep" | "wipe">(null);
   const [error, setError] = useState<string | null>(null);
+  const [animating, setAnimating] = useState<Set<string>>(new Set());
 
   const doneCount = sweep?.members.filter((m) => m.status === "done").length ?? 0;
   const active = sweep?.members.some((m) => ["queued", "running"].includes(m.status)) ?? false;
@@ -27,18 +32,40 @@ export default function SweepDetail() {
     api.sweep(slug).then(setSweep).catch((e) => setError(e.message));
   }, [slug]);
 
+  const dropAnimating = (run: string) =>
+    setAnimating((s) => { const n = new Set(s); n.delete(run); return n; });
+
+  const animateMember = async (run: string) => {
+    setAnimating((s) => new Set(s).add(run));
+    try {
+      const { id } = await api.animateRun(run);
+      jobEvents(id, (j) => {
+        if (["done", "failed", "cancelled"].includes(j.status)) {
+          dropAnimating(run);
+          if (j.status !== "done") setError(`animation ${j.status} for ${run}: ${j.error ?? ""}`);
+        }
+      });
+    } catch (e: any) {
+      dropAnimating(run);
+      setError(e.message);
+    }
+  };
+
   useEffect(() => {
     refresh();
     const t = setInterval(refresh, 4000);
     return () => clearInterval(t);
   }, [refresh]);
 
+  const absValue = thresholdAbs.trim() === "" ? null : Number(thresholdAbs);
+  const absActive = absValue != null && Number.isFinite(absValue) && absValue > 0;
+
   useEffect(() => {
     if (doneCount === 0) return;
-    api.sweepResults(slug, thresholdMult)
+    api.sweepResults(slug, thresholdMult, absActive ? absValue : null)
       .then((r) => { setResults(r.results); setThreshold(r.threshold); })
       .catch((e) => setError(e.message));
-  }, [slug, doneCount, thresholdMult]);
+  }, [slug, doneCount, thresholdMult, absActive, absValue]);
 
   const pickedRuns = useMemo(() => {
     if (!sweep || !picked) return [];
@@ -53,6 +80,9 @@ export default function SweepDetail() {
   const counts: Record<string, number> = {};
   for (const m of sweep.members) counts[m.status] = (counts[m.status] ?? 0) + 1;
   const needsThreshold = METRICS.find((m) => m.key === metric)!.threshold;
+  // cells that finished but never reached the bar, so the threshold metrics are blank
+  const unscored = needsThreshold
+    ? results.filter((r) => r.steps_to_threshold == null).length : 0;
 
   const tiles: [string, string, string][] = [
     ["Done", `${doneCount}/${sweep.members.length}`, "var(--green)"],
@@ -114,12 +144,25 @@ export default function SweepDetail() {
       <details>
         <summary className="muted">Member status grid ({sweep.members.length})</summary>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 6, margin: "10px 0" }}>
-          {sweep.members.map((m) => (
-            <span key={m.run} className={`status status-${m.status}`}
-              title={m.error ? `${m.run}: ${m.error}` : m.run}>
-              {m.variant} {Object.entries(m.coords).map(([p, v]) => `${p}=${v}`).join(" ")}
-            </span>
-          ))}
+          {sweep.members.map((m) => {
+            const dim = Number(m.coords.dimension ?? sweep.base.dimension);
+            return (
+              <span key={m.run} className={`status status-${m.status}`}
+                title={m.error ? `${m.run}: ${m.error}` : m.run}>
+                {m.variant} {Object.entries(m.coords).map(([p, v]) => `${p}=${v}`).join(" ")}
+                {m.status === "done" && dim >= 2 && (
+                  <button title="Generate flow animation for this member"
+                    disabled={animating.has(m.run)}
+                    onClick={() => animateMember(m.run)}
+                    style={{ marginLeft: 6, padding: "0 5px", fontSize: "0.85em",
+                             lineHeight: 1.4, background: "transparent",
+                             border: "1px solid var(--border-hi)", borderRadius: 5 }}>
+                    {animating.has(m.run) ? "…" : "🎞"}
+                  </button>
+                )}
+              </span>
+            );
+          })}
         </div>
       </details>
 
@@ -134,13 +177,27 @@ export default function SweepDetail() {
               </select>
             </label>
             {needsThreshold && (
-              <label style={{ width: 200 }}>
-                <span className="lbl">
-                  threshold = mult × best final{threshold != null && ` (${threshold.toExponential(2)})`}
-                </span>
-                <input type="number" step="any" min={1} value={thresholdMult}
-                  onChange={(e) => setThresholdMult(Number(e.target.value) || 2)} />
-              </label>
+              <>
+                <label style={{ width: 200 }} className={absActive ? "dim" : ""}>
+                  <span className="lbl">
+                    threshold = mult × best final
+                    {!absActive && threshold != null && ` (${threshold.toExponential(2)})`}
+                  </span>
+                  <input type="number" step="any" min={1} value={thresholdMult} disabled={absActive}
+                    onChange={(e) => setThresholdMult(Number(e.target.value) || 2)} />
+                </label>
+                <label style={{ width: 200 }}>
+                  <span className="lbl">or absolute threshold (blank = off)</span>
+                  <input type="number" step="any" min={0} value={thresholdAbs} placeholder="e.g. 1e-3"
+                    onChange={(e) => setThresholdAbs(e.target.value)} />
+                </label>
+                {unscored > 0 && (
+                  <p className="muted" style={{ alignSelf: "end", margin: 0, maxWidth: 380 }}>
+                    {unscored} of {results.length} finished cells never reach this threshold and
+                    stay blank{!absActive && " — set an absolute threshold both variants can hit"}.
+                  </p>
+                )}
+              </>
             )}
             {sweep.axes.length === 1 && (
               <>

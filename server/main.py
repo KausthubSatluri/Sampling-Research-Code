@@ -24,9 +24,9 @@ from Sampling.integrators import select_auto_integrator
 from . import store, sweeps
 from .jobs import manager
 from .prefill import manifest_to_config
-from .schemas import (MAX_INTEGRATION_NODES, SWEEPABLE_PARAMS, DeleteRequest,
-                      JobsResponse, PrefillResponse, RunConfig, RunsResponse,
-                      SweepConfig, SweepInfo, SweepListItem, SweepResults)
+from .schemas import (MAX_INTEGRATION_NODES, SWEEP_PARAMS, SWEEPABLE_PARAMS,
+                      DeleteRequest, JobsResponse, PrefillResponse, RenameRequest, RunConfig,
+                      RunsResponse, SweepConfig, SweepInfo, SweepListItem, SweepResults)
 
 app = FastAPI(title="Gradient Flow Lab API")
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173"],
@@ -58,6 +58,7 @@ def meta(n_samples: int = 3, dimension: int = 2):
         "scales": ["lin-lin", "lin-log", "log-lin", "log-log"],
         "max_integration_nodes": MAX_INTEGRATION_NODES,
         "sweepable_params": list(SWEEPABLE_PARAMS),
+        "sweep_params": [p.model_dump() for p in SWEEP_PARAMS],
         "auto_resolves_to": select_auto_integrator(max(1, n_samples), max(1, dimension)),
         "defaults": RunConfig(name="").model_dump(),
     }
@@ -96,12 +97,68 @@ def run_manifest(name: str):
     return m
 
 
+@app.patch("/api/runs/{old_name}")
+def rename_run(old_name: str, req: RenameRequest):
+    new_name = store.slugify(req.name)
+    if not new_name:
+        raise HTTPException(422, "give the run a name")
+    if store.load_manifest(old_name) is None:
+        raise HTTPException(404, f"no run named {old_name!r}")
+
+    busy = manager.active_or_queued_names()
+    if old_name in busy or new_name in busy:
+        raise HTTPException(409, "source or destination run is currently executing or queued")
+    if new_name != old_name and store.name_taken(new_name):
+        raise HTTPException(409, f"Experiments/{new_name} already holds a run")
+    if new_name == old_name:
+        return {"old_name": old_name, "name": new_name}
+
+    try:
+        store.rename_run(old_name, new_name)
+        try:
+            sweeps.rename_member_references(old_name, new_name)
+        except Exception:
+            store.rename_run(new_name, old_name)
+            raise
+    except FileNotFoundError:
+        raise HTTPException(404, f"no run named {old_name!r}")
+    except FileExistsError:
+        raise HTTPException(409, f"Experiments/{new_name} already exists")
+    except (OSError, RuntimeError, sweeps.SweepError) as exc:
+        raise HTTPException(500, f"could not rename run: {exc}") from exc
+    return {"old_name": old_name, "name": new_name}
+
+
 @app.delete("/api/runs")
 def delete_runs(req: DeleteRequest):
     busy = manager.active_or_queued_names() & set(req.names)
     if busy:
         raise HTTPException(409, f"run(s) currently executing or queued: {sorted(busy)}")
-    return {"deleted": store.delete_runs(req.names)}
+    deleted = store.delete_runs(req.names)
+    deleted_sweeps = sweeps.prune_orphaned(deleted)
+    return {"deleted": deleted, "deleted_sweeps": deleted_sweeps}
+
+
+@app.post("/api/runs/{name}/animate")
+def animate_run(name: str):
+    """Re-render flow-animation GIFs for an already-completed run, in place.
+
+    The trajectory is not persisted, so this re-simulates from the stored config as a
+    background job (deterministic under SEED). Skips _validate on purpose: the run dir
+    already exists and the config already ran once, so name-taken / budget / device
+    checks would be wrong here.
+    """
+    manifest = store.load_manifest(name)
+    if manifest is None:
+        raise HTTPException(404, f"no run named {name!r} (needs a run.json manifest)")
+    if name in manager.active_or_queued_names():
+        raise HTTPException(409, "run is currently executing or queued")
+    config, _notes = manifest_to_config(name, manifest)
+    config = config.model_copy(update={"name": name, "animate": True})
+    if config.dimension < 2:
+        raise HTTPException(422, "animations project two coordinates; need dimension >= 2")
+    job = manager.submit(config, mode="animate")
+    return {"id": job.id}
 
 
 @app.get("/api/artifacts/{name}/{filename}")
@@ -178,7 +235,14 @@ def create_sweep(config: SweepConfig):
         expansion = sweeps.expand(config)
     except sweeps.SweepError as e:
         raise HTTPException(422, str(e))
-    validated = [_validate(rc) for rc in expansion.configs]  # all-or-nothing, before enqueue
+    # all-or-nothing validation before any enqueue; name the offending member so a
+    # rejected sweep (e.g. an over-budget integration node count) is actionable.
+    validated = []
+    for member, rc in zip(expansion.members, expansion.configs):
+        try:
+            validated.append(_validate(rc))
+        except HTTPException as exc:
+            raise HTTPException(exc.status_code, f"member {member.run!r}: {exc.detail}")
     # Persist descriptors before the first enqueue.  A fast child can otherwise
     # finish before its sweep (and job id) is visible to API readers.
     sweeps.save_index(config, expansion)
@@ -229,6 +293,10 @@ def cancel_sweep(slug: str):
 
 @app.delete("/api/sweeps/{slug}")
 def delete_sweep(slug: str, with_runs: bool = False):
+    # Cancel member jobs before dropping the index. sweeps.cancel reads the index
+    # to find each member's job id, so it must run first; otherwise queued/running
+    # members outlive the deleted sweep as orphaned jobs in the shared queue.
+    cancelled = sweeps.cancel(slug)
     member_runs, existed = sweeps.delete(slug)
     if not existed:
         raise HTTPException(404, f"no sweep named {slug!r}")
@@ -236,7 +304,8 @@ def delete_sweep(slug: str, with_runs: bool = False):
     if with_runs:
         busy = manager.active_or_queued_names() & set(member_runs)
         deleted_runs = store.delete_runs([n for n in member_runs if n not in busy])
-    return {"deleted_sweep": slug, "deleted_runs": deleted_runs}
+    return {"deleted_sweep": slug, "deleted_runs": deleted_runs,
+            "cancelled_members": max(cancelled, 0)}
 
 
 # ------------------------------------------------------------------ SPA

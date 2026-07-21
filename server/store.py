@@ -95,6 +95,27 @@ def delete_runs(names: list[str]) -> list[str]:
     return deleted
 
 
+def rename_run(old_name: str, new_name: str) -> None:
+    """Atomically move a completed run directory to a new identifier."""
+    source = _run_dir(old_name)
+    target = _run_dir(new_name)
+    if source is None or not (source / "run.json").exists():
+        raise FileNotFoundError(old_name)
+    if target is None:
+        raise ValueError(f"invalid run name {new_name!r}")
+    if source == target:
+        return
+    if target.exists():
+        raise FileExistsError(new_name)
+    source.rename(target)
+
+    # The cache is path-keyed, so stale entries are harmless, but evicting the old
+    # path keeps repeated renames from retaining unreachable summaries.
+    old_prefix = str(source / "run.json")
+    for key in [key for key in _summary_cache if key[0] == old_prefix]:
+        _summary_cache.pop(key, None)
+
+
 def slugify(name: str) -> str:
     return re.sub(r"[^A-Za-z0-9_-]+", "_", name.strip()).strip("_")
 
