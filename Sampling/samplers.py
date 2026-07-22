@@ -85,6 +85,20 @@ class MollMetric(Sampler):
         grad_log_rho = -(Y - w @ X) / eps
         return -(grad_log_rho + w @ G)
 
+    def vector_field(self, X: torch.Tensor, target: Target, device: str = "cpu") -> torch.Tensor:
+        X = X.to(device)
+        N, d = X.shape
+        G = target.gradient(X, device)
+        eps = self._current_epsilon()
+        sigma = math.sqrt(eps)
+
+        assert self.integrator is not None
+        Z, w = self.integrator.nodes(N, d, device, X.dtype)
+        v = torch.zeros_like(X)
+        for k in range(Z.shape[0]):
+            v += w[k] * self._u(X + sigma * Z[k], X, G, eps)
+        return v
+
     def step(self, X: torch.Tensor, target: Target, step_size: float, device: str = "cpu") -> torch.Tensor:
         X = X.to(device)
         N, d = X.shape
