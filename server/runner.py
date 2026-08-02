@@ -31,7 +31,8 @@ def main() -> int:
         count=c["count"], steps=c["steps"], step_size=c["step_size"],
         initial=c["initial"], initial_mean=c["initial_mean"], initial_cov=c["initial_cov"],
         sampler=c["sampler"], epsilon=c["epsilon"], n_samples=c["n_samples"],
-        integrator=integrator, output_dir=out_dir, scale=c["scale"],
+        integrator=integrator, outer_convolution=c.get("outer_convolution", True),
+        output_dir=out_dir, scale=c["scale"],
         warmup_size=c["warmup_size"] if c["warmup_size"] > 0 and c["warmup_steps"] > 0
         else None,
         warmup_steps=c["warmup_steps"],

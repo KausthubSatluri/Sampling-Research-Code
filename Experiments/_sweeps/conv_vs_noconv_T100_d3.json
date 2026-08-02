@@ -1,0 +1,1046 @@
+{
+ "slug": "conv_vs_noconv_T100_d3",
+ "name": "conv_vs_noconv_T100_d3",
+ "created": "2026-07-29T22:30:11",
+ "mode": "cartesian",
+ "composed": true,
+ "composed_from": [
+  "moll_v_blob_T100_d3",
+  "moll_noconv_T100_d3",
+  "higheps_T100_d3"
+ ],
+ "base": {
+  "name": "",
+  "target_kind": "gaussian",
+  "target_mean": 0.0,
+  "target_cov": 1.0,
+  "components": [],
+  "dimension": 3,
+  "count": 1000,
+  "steps": 100,
+  "step_size": 1.0,
+  "initial": "lognormal",
+  "initial_mean": 0.0,
+  "initial_cov": 1.0,
+  "sampler": "mollmetric",
+  "epsilon": 1.0,
+  "integrator": "auto",
+  "n_samples": 5,
+  "integrator_seed": null,
+  "scale": "log-lin",
+  "warmup_size": 0.0,
+  "warmup_steps": 0,
+  "report": 1,
+  "device": "mps",
+  "animate": false
+ },
+ "axes": [
+  {
+   "param": "epsilon",
+   "values": [
+    0.05,
+    0.1,
+    0.25,
+    0.5,
+    1.0,
+    2.5,
+    5.0,
+    10.0
+   ]
+  },
+  {
+   "param": "step_size",
+   "values": [
+    0.05,
+    0.1,
+    0.25,
+    0.5,
+    1.0
+   ]
+  }
+ ],
+ "tuples": null,
+ "flow_time": 100.0,
+ "variants": [
+  {
+   "label": "mollmetric",
+   "overrides": {
+    "outer_convolution": true
+   }
+  },
+  {
+   "label": "mollmetric_noconv",
+   "overrides": {
+    "outer_convolution": false
+   }
+  },
+  {
+   "label": "blob",
+   "overrides": {
+    "sampler": "blob"
+   }
+  }
+ ],
+ "members": [
+  {
+   "run": "moll_v_blob_T100_d3__mollmetric__epsilon-1__step_size-1",
+   "variant": "mollmetric",
+   "coords": {
+    "epsilon": 1.0,
+    "step_size": 1.0
+   }
+  },
+  {
+   "run": "moll_v_blob_T100_d3__mollmetric__epsilon-1__step_size-0p5",
+   "variant": "mollmetric",
+   "coords": {
+    "epsilon": 1.0,
+    "step_size": 0.5
+   }
+  },
+  {
+   "run": "moll_v_blob_T100_d3__mollmetric__epsilon-1__step_size-0p25",
+   "variant": "mollmetric",
+   "coords": {
+    "epsilon": 1.0,
+    "step_size": 0.25
+   }
+  },
+  {
+   "run": "moll_v_blob_T100_d3__mollmetric__epsilon-1__step_size-0p1",
+   "variant": "mollmetric",
+   "coords": {
+    "epsilon": 1.0,
+    "step_size": 0.1
+   }
+  },
+  {
+   "run": "moll_v_blob_T100_d3__mollmetric__epsilon-1__step_size-0p05",
+   "variant": "mollmetric",
+   "coords": {
+    "epsilon": 1.0,
+    "step_size": 0.05
+   }
+  },
+  {
+   "run": "moll_v_blob_T100_d3__mollmetric__epsilon-0p5__step_size-1",
+   "variant": "mollmetric",
+   "coords": {
+    "epsilon": 0.5,
+    "step_size": 1.0
+   }
+  },
+  {
+   "run": "moll_v_blob_T100_d3__mollmetric__epsilon-0p5__step_size-0p5",
+   "variant": "mollmetric",
+   "coords": {
+    "epsilon": 0.5,
+    "step_size": 0.5
+   }
+  },
+  {
+   "run": "moll_v_blob_T100_d3__mollmetric__epsilon-0p5__step_size-0p25",
+   "variant": "mollmetric",
+   "coords": {
+    "epsilon": 0.5,
+    "step_size": 0.25
+   }
+  },
+  {
+   "run": "moll_v_blob_T100_d3__mollmetric__epsilon-0p5__step_size-0p1",
+   "variant": "mollmetric",
+   "coords": {
+    "epsilon": 0.5,
+    "step_size": 0.1
+   }
+  },
+  {
+   "run": "moll_v_blob_T100_d3__mollmetric__epsilon-0p5__step_size-0p05",
+   "variant": "mollmetric",
+   "coords": {
+    "epsilon": 0.5,
+    "step_size": 0.05
+   }
+  },
+  {
+   "run": "moll_v_blob_T100_d3__mollmetric__epsilon-0p25__step_size-1",
+   "variant": "mollmetric",
+   "coords": {
+    "epsilon": 0.25,
+    "step_size": 1.0
+   }
+  },
+  {
+   "run": "moll_v_blob_T100_d3__mollmetric__epsilon-0p25__step_size-0p5",
+   "variant": "mollmetric",
+   "coords": {
+    "epsilon": 0.25,
+    "step_size": 0.5
+   }
+  },
+  {
+   "run": "moll_v_blob_T100_d3__mollmetric__epsilon-0p25__step_size-0p25",
+   "variant": "mollmetric",
+   "coords": {
+    "epsilon": 0.25,
+    "step_size": 0.25
+   }
+  },
+  {
+   "run": "moll_v_blob_T100_d3__mollmetric__epsilon-0p25__step_size-0p1",
+   "variant": "mollmetric",
+   "coords": {
+    "epsilon": 0.25,
+    "step_size": 0.1
+   }
+  },
+  {
+   "run": "moll_v_blob_T100_d3__mollmetric__epsilon-0p25__step_size-0p05",
+   "variant": "mollmetric",
+   "coords": {
+    "epsilon": 0.25,
+    "step_size": 0.05
+   }
+  },
+  {
+   "run": "moll_v_blob_T100_d3__mollmetric__epsilon-0p1__step_size-1",
+   "variant": "mollmetric",
+   "coords": {
+    "epsilon": 0.1,
+    "step_size": 1.0
+   }
+  },
+  {
+   "run": "moll_v_blob_T100_d3__mollmetric__epsilon-0p1__step_size-0p5",
+   "variant": "mollmetric",
+   "coords": {
+    "epsilon": 0.1,
+    "step_size": 0.5
+   }
+  },
+  {
+   "run": "moll_v_blob_T100_d3__mollmetric__epsilon-0p1__step_size-0p25",
+   "variant": "mollmetric",
+   "coords": {
+    "epsilon": 0.1,
+    "step_size": 0.25
+   }
+  },
+  {
+   "run": "moll_v_blob_T100_d3__mollmetric__epsilon-0p1__step_size-0p1",
+   "variant": "mollmetric",
+   "coords": {
+    "epsilon": 0.1,
+    "step_size": 0.1
+   }
+  },
+  {
+   "run": "moll_v_blob_T100_d3__mollmetric__epsilon-0p1__step_size-0p05",
+   "variant": "mollmetric",
+   "coords": {
+    "epsilon": 0.1,
+    "step_size": 0.05
+   }
+  },
+  {
+   "run": "moll_v_blob_T100_d3__mollmetric__epsilon-0p05__step_size-1",
+   "variant": "mollmetric",
+   "coords": {
+    "epsilon": 0.05,
+    "step_size": 1.0
+   }
+  },
+  {
+   "run": "moll_v_blob_T100_d3__mollmetric__epsilon-0p05__step_size-0p5",
+   "variant": "mollmetric",
+   "coords": {
+    "epsilon": 0.05,
+    "step_size": 0.5
+   }
+  },
+  {
+   "run": "moll_v_blob_T100_d3__mollmetric__epsilon-0p05__step_size-0p25",
+   "variant": "mollmetric",
+   "coords": {
+    "epsilon": 0.05,
+    "step_size": 0.25
+   }
+  },
+  {
+   "run": "moll_v_blob_T100_d3__mollmetric__epsilon-0p05__step_size-0p1",
+   "variant": "mollmetric",
+   "coords": {
+    "epsilon": 0.05,
+    "step_size": 0.1
+   }
+  },
+  {
+   "run": "moll_v_blob_T100_d3__mollmetric__epsilon-0p05__step_size-0p05",
+   "variant": "mollmetric",
+   "coords": {
+    "epsilon": 0.05,
+    "step_size": 0.05
+   }
+  },
+  {
+   "run": "moll_v_blob_T100_d3__blob__epsilon-1__step_size-1",
+   "variant": "blob",
+   "coords": {
+    "epsilon": 1.0,
+    "step_size": 1.0
+   }
+  },
+  {
+   "run": "moll_v_blob_T100_d3__blob__epsilon-1__step_size-0p5",
+   "variant": "blob",
+   "coords": {
+    "epsilon": 1.0,
+    "step_size": 0.5
+   }
+  },
+  {
+   "run": "moll_v_blob_T100_d3__blob__epsilon-1__step_size-0p25",
+   "variant": "blob",
+   "coords": {
+    "epsilon": 1.0,
+    "step_size": 0.25
+   }
+  },
+  {
+   "run": "moll_v_blob_T100_d3__blob__epsilon-1__step_size-0p1",
+   "variant": "blob",
+   "coords": {
+    "epsilon": 1.0,
+    "step_size": 0.1
+   }
+  },
+  {
+   "run": "moll_v_blob_T100_d3__blob__epsilon-1__step_size-0p05",
+   "variant": "blob",
+   "coords": {
+    "epsilon": 1.0,
+    "step_size": 0.05
+   }
+  },
+  {
+   "run": "moll_v_blob_T100_d3__blob__epsilon-0p5__step_size-1",
+   "variant": "blob",
+   "coords": {
+    "epsilon": 0.5,
+    "step_size": 1.0
+   }
+  },
+  {
+   "run": "moll_v_blob_T100_d3__blob__epsilon-0p5__step_size-0p5",
+   "variant": "blob",
+   "coords": {
+    "epsilon": 0.5,
+    "step_size": 0.5
+   }
+  },
+  {
+   "run": "moll_v_blob_T100_d3__blob__epsilon-0p5__step_size-0p25",
+   "variant": "blob",
+   "coords": {
+    "epsilon": 0.5,
+    "step_size": 0.25
+   }
+  },
+  {
+   "run": "moll_v_blob_T100_d3__blob__epsilon-0p5__step_size-0p1",
+   "variant": "blob",
+   "coords": {
+    "epsilon": 0.5,
+    "step_size": 0.1
+   }
+  },
+  {
+   "run": "moll_v_blob_T100_d3__blob__epsilon-0p5__step_size-0p05",
+   "variant": "blob",
+   "coords": {
+    "epsilon": 0.5,
+    "step_size": 0.05
+   }
+  },
+  {
+   "run": "moll_v_blob_T100_d3__blob__epsilon-0p25__step_size-1",
+   "variant": "blob",
+   "coords": {
+    "epsilon": 0.25,
+    "step_size": 1.0
+   }
+  },
+  {
+   "run": "moll_v_blob_T100_d3__blob__epsilon-0p25__step_size-0p5",
+   "variant": "blob",
+   "coords": {
+    "epsilon": 0.25,
+    "step_size": 0.5
+   }
+  },
+  {
+   "run": "moll_v_blob_T100_d3__blob__epsilon-0p25__step_size-0p25",
+   "variant": "blob",
+   "coords": {
+    "epsilon": 0.25,
+    "step_size": 0.25
+   }
+  },
+  {
+   "run": "moll_v_blob_T100_d3__blob__epsilon-0p25__step_size-0p1",
+   "variant": "blob",
+   "coords": {
+    "epsilon": 0.25,
+    "step_size": 0.1
+   }
+  },
+  {
+   "run": "moll_v_blob_T100_d3__blob__epsilon-0p25__step_size-0p05",
+   "variant": "blob",
+   "coords": {
+    "epsilon": 0.25,
+    "step_size": 0.05
+   }
+  },
+  {
+   "run": "moll_v_blob_T100_d3__blob__epsilon-0p1__step_size-1",
+   "variant": "blob",
+   "coords": {
+    "epsilon": 0.1,
+    "step_size": 1.0
+   }
+  },
+  {
+   "run": "moll_v_blob_T100_d3__blob__epsilon-0p1__step_size-0p5",
+   "variant": "blob",
+   "coords": {
+    "epsilon": 0.1,
+    "step_size": 0.5
+   }
+  },
+  {
+   "run": "moll_v_blob_T100_d3__blob__epsilon-0p1__step_size-0p25",
+   "variant": "blob",
+   "coords": {
+    "epsilon": 0.1,
+    "step_size": 0.25
+   }
+  },
+  {
+   "run": "moll_v_blob_T100_d3__blob__epsilon-0p1__step_size-0p1",
+   "variant": "blob",
+   "coords": {
+    "epsilon": 0.1,
+    "step_size": 0.1
+   }
+  },
+  {
+   "run": "moll_v_blob_T100_d3__blob__epsilon-0p1__step_size-0p05",
+   "variant": "blob",
+   "coords": {
+    "epsilon": 0.1,
+    "step_size": 0.05
+   }
+  },
+  {
+   "run": "moll_v_blob_T100_d3__blob__epsilon-0p05__step_size-1",
+   "variant": "blob",
+   "coords": {
+    "epsilon": 0.05,
+    "step_size": 1.0
+   }
+  },
+  {
+   "run": "moll_v_blob_T100_d3__blob__epsilon-0p05__step_size-0p5",
+   "variant": "blob",
+   "coords": {
+    "epsilon": 0.05,
+    "step_size": 0.5
+   }
+  },
+  {
+   "run": "moll_v_blob_T100_d3__blob__epsilon-0p05__step_size-0p25",
+   "variant": "blob",
+   "coords": {
+    "epsilon": 0.05,
+    "step_size": 0.25
+   }
+  },
+  {
+   "run": "moll_v_blob_T100_d3__blob__epsilon-0p05__step_size-0p1",
+   "variant": "blob",
+   "coords": {
+    "epsilon": 0.05,
+    "step_size": 0.1
+   }
+  },
+  {
+   "run": "moll_v_blob_T100_d3__blob__epsilon-0p05__step_size-0p05",
+   "variant": "blob",
+   "coords": {
+    "epsilon": 0.05,
+    "step_size": 0.05
+   }
+  },
+  {
+   "run": "moll_noconv_T100_d3__mollmetric_noconv__epsilon-1__step_size-1",
+   "variant": "mollmetric_noconv",
+   "coords": {
+    "epsilon": 1.0,
+    "step_size": 1.0
+   }
+  },
+  {
+   "run": "moll_noconv_T100_d3__mollmetric_noconv__epsilon-1__step_size-0p5",
+   "variant": "mollmetric_noconv",
+   "coords": {
+    "epsilon": 1.0,
+    "step_size": 0.5
+   }
+  },
+  {
+   "run": "moll_noconv_T100_d3__mollmetric_noconv__epsilon-1__step_size-0p25",
+   "variant": "mollmetric_noconv",
+   "coords": {
+    "epsilon": 1.0,
+    "step_size": 0.25
+   }
+  },
+  {
+   "run": "moll_noconv_T100_d3__mollmetric_noconv__epsilon-1__step_size-0p1",
+   "variant": "mollmetric_noconv",
+   "coords": {
+    "epsilon": 1.0,
+    "step_size": 0.1
+   }
+  },
+  {
+   "run": "moll_noconv_T100_d3__mollmetric_noconv__epsilon-1__step_size-0p05",
+   "variant": "mollmetric_noconv",
+   "coords": {
+    "epsilon": 1.0,
+    "step_size": 0.05
+   }
+  },
+  {
+   "run": "moll_noconv_T100_d3__mollmetric_noconv__epsilon-0p5__step_size-1",
+   "variant": "mollmetric_noconv",
+   "coords": {
+    "epsilon": 0.5,
+    "step_size": 1.0
+   }
+  },
+  {
+   "run": "moll_noconv_T100_d3__mollmetric_noconv__epsilon-0p5__step_size-0p5",
+   "variant": "mollmetric_noconv",
+   "coords": {
+    "epsilon": 0.5,
+    "step_size": 0.5
+   }
+  },
+  {
+   "run": "moll_noconv_T100_d3__mollmetric_noconv__epsilon-0p5__step_size-0p25",
+   "variant": "mollmetric_noconv",
+   "coords": {
+    "epsilon": 0.5,
+    "step_size": 0.25
+   }
+  },
+  {
+   "run": "moll_noconv_T100_d3__mollmetric_noconv__epsilon-0p5__step_size-0p1",
+   "variant": "mollmetric_noconv",
+   "coords": {
+    "epsilon": 0.5,
+    "step_size": 0.1
+   }
+  },
+  {
+   "run": "moll_noconv_T100_d3__mollmetric_noconv__epsilon-0p5__step_size-0p05",
+   "variant": "mollmetric_noconv",
+   "coords": {
+    "epsilon": 0.5,
+    "step_size": 0.05
+   }
+  },
+  {
+   "run": "moll_noconv_T100_d3__mollmetric_noconv__epsilon-0p25__step_size-1",
+   "variant": "mollmetric_noconv",
+   "coords": {
+    "epsilon": 0.25,
+    "step_size": 1.0
+   }
+  },
+  {
+   "run": "moll_noconv_T100_d3__mollmetric_noconv__epsilon-0p25__step_size-0p5",
+   "variant": "mollmetric_noconv",
+   "coords": {
+    "epsilon": 0.25,
+    "step_size": 0.5
+   }
+  },
+  {
+   "run": "moll_noconv_T100_d3__mollmetric_noconv__epsilon-0p25__step_size-0p25",
+   "variant": "mollmetric_noconv",
+   "coords": {
+    "epsilon": 0.25,
+    "step_size": 0.25
+   }
+  },
+  {
+   "run": "moll_noconv_T100_d3__mollmetric_noconv__epsilon-0p25__step_size-0p1",
+   "variant": "mollmetric_noconv",
+   "coords": {
+    "epsilon": 0.25,
+    "step_size": 0.1
+   }
+  },
+  {
+   "run": "moll_noconv_T100_d3__mollmetric_noconv__epsilon-0p25__step_size-0p05",
+   "variant": "mollmetric_noconv",
+   "coords": {
+    "epsilon": 0.25,
+    "step_size": 0.05
+   }
+  },
+  {
+   "run": "moll_noconv_T100_d3__mollmetric_noconv__epsilon-0p1__step_size-1",
+   "variant": "mollmetric_noconv",
+   "coords": {
+    "epsilon": 0.1,
+    "step_size": 1.0
+   }
+  },
+  {
+   "run": "moll_noconv_T100_d3__mollmetric_noconv__epsilon-0p1__step_size-0p5",
+   "variant": "mollmetric_noconv",
+   "coords": {
+    "epsilon": 0.1,
+    "step_size": 0.5
+   }
+  },
+  {
+   "run": "moll_noconv_T100_d3__mollmetric_noconv__epsilon-0p1__step_size-0p25",
+   "variant": "mollmetric_noconv",
+   "coords": {
+    "epsilon": 0.1,
+    "step_size": 0.25
+   }
+  },
+  {
+   "run": "moll_noconv_T100_d3__mollmetric_noconv__epsilon-0p1__step_size-0p1",
+   "variant": "mollmetric_noconv",
+   "coords": {
+    "epsilon": 0.1,
+    "step_size": 0.1
+   }
+  },
+  {
+   "run": "moll_noconv_T100_d3__mollmetric_noconv__epsilon-0p1__step_size-0p05",
+   "variant": "mollmetric_noconv",
+   "coords": {
+    "epsilon": 0.1,
+    "step_size": 0.05
+   }
+  },
+  {
+   "run": "moll_noconv_T100_d3__mollmetric_noconv__epsilon-0p05__step_size-1",
+   "variant": "mollmetric_noconv",
+   "coords": {
+    "epsilon": 0.05,
+    "step_size": 1.0
+   }
+  },
+  {
+   "run": "moll_noconv_T100_d3__mollmetric_noconv__epsilon-0p05__step_size-0p5",
+   "variant": "mollmetric_noconv",
+   "coords": {
+    "epsilon": 0.05,
+    "step_size": 0.5
+   }
+  },
+  {
+   "run": "moll_noconv_T100_d3__mollmetric_noconv__epsilon-0p05__step_size-0p25",
+   "variant": "mollmetric_noconv",
+   "coords": {
+    "epsilon": 0.05,
+    "step_size": 0.25
+   }
+  },
+  {
+   "run": "moll_noconv_T100_d3__mollmetric_noconv__epsilon-0p05__step_size-0p1",
+   "variant": "mollmetric_noconv",
+   "coords": {
+    "epsilon": 0.05,
+    "step_size": 0.1
+   }
+  },
+  {
+   "run": "moll_noconv_T100_d3__mollmetric_noconv__epsilon-0p05__step_size-0p05",
+   "variant": "mollmetric_noconv",
+   "coords": {
+    "epsilon": 0.05,
+    "step_size": 0.05
+   }
+  },
+  {
+   "run": "higheps_T100_d3__mollmetric__epsilon-2p5__step_size-1",
+   "variant": "mollmetric",
+   "coords": {
+    "epsilon": 2.5,
+    "step_size": 1.0
+   }
+  },
+  {
+   "run": "higheps_T100_d3__mollmetric__epsilon-2p5__step_size-0p5",
+   "variant": "mollmetric",
+   "coords": {
+    "epsilon": 2.5,
+    "step_size": 0.5
+   }
+  },
+  {
+   "run": "higheps_T100_d3__mollmetric__epsilon-2p5__step_size-0p25",
+   "variant": "mollmetric",
+   "coords": {
+    "epsilon": 2.5,
+    "step_size": 0.25
+   }
+  },
+  {
+   "run": "higheps_T100_d3__mollmetric__epsilon-2p5__step_size-0p1",
+   "variant": "mollmetric",
+   "coords": {
+    "epsilon": 2.5,
+    "step_size": 0.1
+   }
+  },
+  {
+   "run": "higheps_T100_d3__mollmetric__epsilon-2p5__step_size-0p05",
+   "variant": "mollmetric",
+   "coords": {
+    "epsilon": 2.5,
+    "step_size": 0.05
+   }
+  },
+  {
+   "run": "higheps_T100_d3__mollmetric__epsilon-5__step_size-1",
+   "variant": "mollmetric",
+   "coords": {
+    "epsilon": 5.0,
+    "step_size": 1.0
+   }
+  },
+  {
+   "run": "higheps_T100_d3__mollmetric__epsilon-5__step_size-0p5",
+   "variant": "mollmetric",
+   "coords": {
+    "epsilon": 5.0,
+    "step_size": 0.5
+   }
+  },
+  {
+   "run": "higheps_T100_d3__mollmetric__epsilon-5__step_size-0p25",
+   "variant": "mollmetric",
+   "coords": {
+    "epsilon": 5.0,
+    "step_size": 0.25
+   }
+  },
+  {
+   "run": "higheps_T100_d3__mollmetric__epsilon-5__step_size-0p1",
+   "variant": "mollmetric",
+   "coords": {
+    "epsilon": 5.0,
+    "step_size": 0.1
+   }
+  },
+  {
+   "run": "higheps_T100_d3__mollmetric__epsilon-5__step_size-0p05",
+   "variant": "mollmetric",
+   "coords": {
+    "epsilon": 5.0,
+    "step_size": 0.05
+   }
+  },
+  {
+   "run": "higheps_T100_d3__mollmetric__epsilon-10__step_size-1",
+   "variant": "mollmetric",
+   "coords": {
+    "epsilon": 10.0,
+    "step_size": 1.0
+   }
+  },
+  {
+   "run": "higheps_T100_d3__mollmetric__epsilon-10__step_size-0p5",
+   "variant": "mollmetric",
+   "coords": {
+    "epsilon": 10.0,
+    "step_size": 0.5
+   }
+  },
+  {
+   "run": "higheps_T100_d3__mollmetric__epsilon-10__step_size-0p25",
+   "variant": "mollmetric",
+   "coords": {
+    "epsilon": 10.0,
+    "step_size": 0.25
+   }
+  },
+  {
+   "run": "higheps_T100_d3__mollmetric__epsilon-10__step_size-0p1",
+   "variant": "mollmetric",
+   "coords": {
+    "epsilon": 10.0,
+    "step_size": 0.1
+   }
+  },
+  {
+   "run": "higheps_T100_d3__mollmetric__epsilon-10__step_size-0p05",
+   "variant": "mollmetric",
+   "coords": {
+    "epsilon": 10.0,
+    "step_size": 0.05
+   }
+  },
+  {
+   "run": "higheps_T100_d3__mollmetric_noconv__epsilon-2p5__step_size-1",
+   "variant": "mollmetric_noconv",
+   "coords": {
+    "epsilon": 2.5,
+    "step_size": 1.0
+   }
+  },
+  {
+   "run": "higheps_T100_d3__mollmetric_noconv__epsilon-2p5__step_size-0p5",
+   "variant": "mollmetric_noconv",
+   "coords": {
+    "epsilon": 2.5,
+    "step_size": 0.5
+   }
+  },
+  {
+   "run": "higheps_T100_d3__mollmetric_noconv__epsilon-2p5__step_size-0p25",
+   "variant": "mollmetric_noconv",
+   "coords": {
+    "epsilon": 2.5,
+    "step_size": 0.25
+   }
+  },
+  {
+   "run": "higheps_T100_d3__mollmetric_noconv__epsilon-2p5__step_size-0p1",
+   "variant": "mollmetric_noconv",
+   "coords": {
+    "epsilon": 2.5,
+    "step_size": 0.1
+   }
+  },
+  {
+   "run": "higheps_T100_d3__mollmetric_noconv__epsilon-2p5__step_size-0p05",
+   "variant": "mollmetric_noconv",
+   "coords": {
+    "epsilon": 2.5,
+    "step_size": 0.05
+   }
+  },
+  {
+   "run": "higheps_T100_d3__mollmetric_noconv__epsilon-5__step_size-1",
+   "variant": "mollmetric_noconv",
+   "coords": {
+    "epsilon": 5.0,
+    "step_size": 1.0
+   }
+  },
+  {
+   "run": "higheps_T100_d3__mollmetric_noconv__epsilon-5__step_size-0p5",
+   "variant": "mollmetric_noconv",
+   "coords": {
+    "epsilon": 5.0,
+    "step_size": 0.5
+   }
+  },
+  {
+   "run": "higheps_T100_d3__mollmetric_noconv__epsilon-5__step_size-0p25",
+   "variant": "mollmetric_noconv",
+   "coords": {
+    "epsilon": 5.0,
+    "step_size": 0.25
+   }
+  },
+  {
+   "run": "higheps_T100_d3__mollmetric_noconv__epsilon-5__step_size-0p1",
+   "variant": "mollmetric_noconv",
+   "coords": {
+    "epsilon": 5.0,
+    "step_size": 0.1
+   }
+  },
+  {
+   "run": "higheps_T100_d3__mollmetric_noconv__epsilon-5__step_size-0p05",
+   "variant": "mollmetric_noconv",
+   "coords": {
+    "epsilon": 5.0,
+    "step_size": 0.05
+   }
+  },
+  {
+   "run": "higheps_T100_d3__mollmetric_noconv__epsilon-10__step_size-1",
+   "variant": "mollmetric_noconv",
+   "coords": {
+    "epsilon": 10.0,
+    "step_size": 1.0
+   }
+  },
+  {
+   "run": "higheps_T100_d3__mollmetric_noconv__epsilon-10__step_size-0p5",
+   "variant": "mollmetric_noconv",
+   "coords": {
+    "epsilon": 10.0,
+    "step_size": 0.5
+   }
+  },
+  {
+   "run": "higheps_T100_d3__mollmetric_noconv__epsilon-10__step_size-0p25",
+   "variant": "mollmetric_noconv",
+   "coords": {
+    "epsilon": 10.0,
+    "step_size": 0.25
+   }
+  },
+  {
+   "run": "higheps_T100_d3__mollmetric_noconv__epsilon-10__step_size-0p1",
+   "variant": "mollmetric_noconv",
+   "coords": {
+    "epsilon": 10.0,
+    "step_size": 0.1
+   }
+  },
+  {
+   "run": "higheps_T100_d3__mollmetric_noconv__epsilon-10__step_size-0p05",
+   "variant": "mollmetric_noconv",
+   "coords": {
+    "epsilon": 10.0,
+    "step_size": 0.05
+   }
+  },
+  {
+   "run": "higheps_T100_d3__blob__epsilon-2p5__step_size-1",
+   "variant": "blob",
+   "coords": {
+    "epsilon": 2.5,
+    "step_size": 1.0
+   }
+  },
+  {
+   "run": "higheps_T100_d3__blob__epsilon-2p5__step_size-0p5",
+   "variant": "blob",
+   "coords": {
+    "epsilon": 2.5,
+    "step_size": 0.5
+   }
+  },
+  {
+   "run": "higheps_T100_d3__blob__epsilon-2p5__step_size-0p25",
+   "variant": "blob",
+   "coords": {
+    "epsilon": 2.5,
+    "step_size": 0.25
+   }
+  },
+  {
+   "run": "higheps_T100_d3__blob__epsilon-2p5__step_size-0p1",
+   "variant": "blob",
+   "coords": {
+    "epsilon": 2.5,
+    "step_size": 0.1
+   }
+  },
+  {
+   "run": "higheps_T100_d3__blob__epsilon-2p5__step_size-0p05",
+   "variant": "blob",
+   "coords": {
+    "epsilon": 2.5,
+    "step_size": 0.05
+   }
+  },
+  {
+   "run": "higheps_T100_d3__blob__epsilon-5__step_size-1",
+   "variant": "blob",
+   "coords": {
+    "epsilon": 5.0,
+    "step_size": 1.0
+   }
+  },
+  {
+   "run": "higheps_T100_d3__blob__epsilon-5__step_size-0p5",
+   "variant": "blob",
+   "coords": {
+    "epsilon": 5.0,
+    "step_size": 0.5
+   }
+  },
+  {
+   "run": "higheps_T100_d3__blob__epsilon-5__step_size-0p25",
+   "variant": "blob",
+   "coords": {
+    "epsilon": 5.0,
+    "step_size": 0.25
+   }
+  },
+  {
+   "run": "higheps_T100_d3__blob__epsilon-5__step_size-0p1",
+   "variant": "blob",
+   "coords": {
+    "epsilon": 5.0,
+    "step_size": 0.1
+   }
+  },
+  {
+   "run": "higheps_T100_d3__blob__epsilon-5__step_size-0p05",
+   "variant": "blob",
+   "coords": {
+    "epsilon": 5.0,
+    "step_size": 0.05
+   }
+  },
+  {
+   "run": "higheps_T100_d3__blob__epsilon-10__step_size-1",
+   "variant": "blob",
+   "coords": {
+    "epsilon": 10.0,
+    "step_size": 1.0
+   }
+  },
+  {
+   "run": "higheps_T100_d3__blob__epsilon-10__step_size-0p5",
+   "variant": "blob",
+   "coords": {
+    "epsilon": 10.0,
+    "step_size": 0.5
+   }
+  },
+  {
+   "run": "higheps_T100_d3__blob__epsilon-10__step_size-0p25",
+   "variant": "blob",
+   "coords": {
+    "epsilon": 10.0,
+    "step_size": 0.25
+   }
+  },
+  {
+   "run": "higheps_T100_d3__blob__epsilon-10__step_size-0p1",
+   "variant": "blob",
+   "coords": {
+    "epsilon": 10.0,
+    "step_size": 0.1
+   }
+  },
+  {
+   "run": "higheps_T100_d3__blob__epsilon-10__step_size-0p05",
+   "variant": "blob",
+   "coords": {
+    "epsilon": 10.0,
+    "step_size": 0.05
+   }
+  }
+ ]
+}

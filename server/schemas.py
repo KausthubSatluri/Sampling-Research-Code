@@ -29,6 +29,7 @@ class RunConfig(BaseModel):
     initial_cov: float = Field(default=1.0, gt=0)
     sampler: Literal["mollmetric", "blob", "ula"] = "mollmetric"
     epsilon: float = Field(default=1.0, gt=0)
+    outer_convolution: bool = True
     integrator: Literal["auto", "mc", "gh", "sobol"] = "auto"
     n_samples: int = Field(default=3, ge=1, le=100_000)
     integrator_seed: Optional[int] = None

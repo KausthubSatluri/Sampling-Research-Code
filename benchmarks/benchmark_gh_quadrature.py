@@ -511,8 +511,11 @@ if __name__ == "__main__":
             )
 
         step_size_label = str(step_size).replace(".", "p")
-        plot_path = Path(__file__).with_name(
-            f"gh_particle_flow_h_{step_size_label}.png"
+        plot_path = (
+            Path(__file__).parent
+            / "results"
+            / "legacy_particle_flow"
+            / f"gh_particle_flow_h_{step_size_label}.png"
         )
         plot_gh_comparisons(
             comparisons,

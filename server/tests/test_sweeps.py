@@ -297,6 +297,27 @@ class SweepExpansionTests(unittest.TestCase):
         self.assertIn("member", str(ctx.exception.detail))
         self.assertIn("n_samples-700", str(ctx.exception.detail))
 
+    def test_no_outer_variant_preserves_flag_and_skips_integration_budget(self):
+        from server import main, store
+
+        config = SweepConfig(
+            name="no-outer-budget", base=base_config(),
+            axes=[{"param": "n_samples", "values": [700]}],
+            variants=[{
+                "label": "direct",
+                "overrides": {"outer_convolution": False, "integrator": "gh"},
+            }],
+        )
+        with tempfile.TemporaryDirectory() as directory, \
+                patch.object(sweeps, "SWEEPS_ROOT", Path(directory)):
+            expansion = sweeps.expand(config)
+        member = expansion.configs[0]
+        self.assertFalse(member.outer_convolution)
+        self.assertEqual(700, member.n_samples)
+        with patch.object(store, "name_taken", return_value=False), \
+                patch.object(main.manager, "active_or_queued_names", return_value=set()):
+            self.assertFalse(main._validate(member).outer_convolution)
+
 
 if __name__ == "__main__":
     unittest.main()

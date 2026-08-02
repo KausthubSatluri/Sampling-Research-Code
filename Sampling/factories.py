@@ -42,7 +42,8 @@ def _build_integrator(integrator: str | Integrator | None, n_samples: int) -> In
 
 
 def _build_sampler(sampler: str | Sampler | None, epsilon: float, n_samples: int = 1,
-                   integrator: str | Integrator | None = None) -> Sampler:
+                   integrator: str | Integrator | None = None,
+                   outer_convolution: bool = True) -> Sampler:
     if sampler is None:
         return ULA()
     if isinstance(sampler, Sampler):
@@ -60,7 +61,8 @@ def _build_sampler(sampler: str | Sampler | None, epsilon: float, n_samples: int
         if n_samples < 1:
             raise ValueError(f"n_samples must be at least 1 for a mollmetric sampler, got {n_samples!r}")
         return MollMetric(epsilon=epsilon, n_samples=n_samples,
-                          integrator=_build_integrator(integrator, n_samples))
+                          integrator=_build_integrator(integrator, n_samples),
+                          outer_convolution=outer_convolution)
     raise ValueError(f"unknown sampler {sampler!r}; choose from 'ula', 'blob', 'mollmetric'")
 
 
@@ -83,6 +85,7 @@ def _make_experiment(
     warmup_size: float | None = None,
     warmup_steps: int = 0,
     integrator: str | Integrator | None = None,
+    outer_convolution: bool = True,
 ) -> Experiment:
     initials = {"lognormal": LogNormalInitial, "gaussian": GaussianInitial,
                 "normal": GaussianInitial}
@@ -93,7 +96,8 @@ def _make_experiment(
     init = Init(count, _as_mean(initial_mean, dimension), _as_cov(initial_cov, dimension))
 
     return Experiment(target, init, steps, step_size, metric,
-                      _build_sampler(sampler, epsilon, n_samples, integrator),
+                      _build_sampler(sampler, epsilon, n_samples, integrator,
+                                     outer_convolution),
                       output_dir=output_dir, scale=scale,
                       warmup_size=warmup_size, warmup_steps=warmup_steps)
 
@@ -118,6 +122,7 @@ def gaussian_experiment(
     warmup_size: float | None = None,
     warmup_steps: int = 0,
     integrator: str | Integrator | None = None,
+    outer_convolution: bool = True,
 ) -> Experiment:
     d = dimension
     target = GaussianTarget(_as_mean(target_mean, d), _as_cov(target_cov, d))
@@ -128,7 +133,8 @@ def gaussian_experiment(
                             epsilon=epsilon, n_samples=n_samples,
                             output_dir=output_dir, scale=scale,
                             warmup_size=warmup_size, warmup_steps=warmup_steps,
-                            integrator=integrator)
+                            integrator=integrator,
+                            outer_convolution=outer_convolution)
 
 
 def mixture_experiment(
@@ -152,6 +158,7 @@ def mixture_experiment(
     warmup_size: float | None = None,
     warmup_steps: int = 0,
     integrator: str | Integrator | None = None,
+    outer_convolution: bool = True,
 ) -> Experiment:
     d = dimension
     comp_means = [_as_mean(m, d) for m in means]
@@ -166,4 +173,5 @@ def mixture_experiment(
                             epsilon=epsilon, n_samples=n_samples,
                             output_dir=output_dir, scale=scale,
                             warmup_size=warmup_size, warmup_steps=warmup_steps,
-                            integrator=integrator)
+                            integrator=integrator,
+                            outer_convolution=outer_convolution)

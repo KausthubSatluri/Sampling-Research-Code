@@ -39,7 +39,8 @@ FORM_DEFAULTS = {
     "f_target_mean": 0.0, "f_target_cov": 10.0,
     "f_initial": "lognormal", "f_initial_mean": 0.0, "f_initial_cov": 1.0,
     "f_sampler": "mollmetric", "f_epsilon": 1.0, "f_scale": "lin-lin",
-    "f_integrator": "auto", "f_n_samples": 3, "f_integrator_seed": "",
+    "f_outer_convolution": True, "f_integrator": "auto", "f_n_samples": 3,
+    "f_integrator_seed": "",
     "f_warmup_size": 0.0, "f_warmup_steps": 0, "f_report": 1, "f_device": "cpu",
     "f_animate": False,
 }
@@ -212,6 +213,7 @@ def manifest_to_prefill(r: dict) -> tuple[dict, list[str]]:
     s = p["sampler"]
     pre["f_sampler"] = SAMPLER_NAMES.get(s["type"], "mollmetric")
     pre["f_epsilon"] = float(s.get("epsilon", 1.0))
+    pre["f_outer_convolution"] = bool(s.get("outer_convolution", True))
     integ = s.get("integrator")
     if isinstance(integ, dict):
         integrator_name = INTEGRATOR_NAMES.get(integ["type"], "mc")
@@ -494,21 +496,31 @@ def new_run_page():
         c3.selectbox("plot scale (y-x)", ["lin-lin", "lin-log", "log-lin", "log-log"],
                      key="f_scale")
 
+        outer_convolution = st.checkbox(
+            "Apply outer convolution",
+            key="f_outer_convolution",
+            disabled=sampler != "mollmetric",
+            help="Disable to evolve particles directly with the inner mollified velocity field u(X).",
+        )
+        integration_disabled = sampler != "mollmetric" or not outer_convolution
         c1, c2, c3, c4 = st.columns(4)
         integrator = c1.selectbox("integrator (mollmetric)", ["auto", "mc", "gh", "sobol"],
-                                  key="f_integrator")
+                                  key="f_integrator", disabled=integration_disabled)
         sample_label = ("n_samples (total draws)" if integrator == "mc"
                         else "n_samples (points per dimension)")
-        n_samples = int(c2.number_input(sample_label, 1, 100_000, key="f_n_samples"))
+        n_samples = int(c2.number_input(
+            sample_label, 1, 100_000, key="f_n_samples", disabled=integration_disabled
+        ))
         c3.number_input("MMD report interval (steps)", 1, 100_000, key="f_report",
                         help="Compute and display MMD every N steps; the final step is always reported.")
         c4.selectbox("device", available_devices, key="f_device",
                      help="CPU often suits small ULA runs; accelerators usually help interaction samplers.")
 
         if integrator in {"auto", "sobol"}:
-            st.text_input("Sobol seed (blank = random)", key="f_integrator_seed")
+            st.text_input("Sobol seed (blank = random)", key="f_integrator_seed",
+                          disabled=integration_disabled)
 
-        if sampler == "mollmetric":
+        if sampler == "mollmetric" and outer_convolution:
             total_nodes = integration_budget(integrator, n_samples, dimension)
             preview = f"Integration budget: {total_nodes:,} total nodes"
             if integrator == "auto":
@@ -538,14 +550,15 @@ def new_run_page():
     f = st.session_state
     seed_text = str(f.get("f_integrator_seed", "")).strip()
     integration_seed = None
-    if (f["f_sampler"] == "mollmetric"
+    if (f["f_sampler"] == "mollmetric" and f["f_outer_convolution"]
             and f["f_integrator"] in {"auto", "sobol"} and seed_text):
         try:
             integration_seed = int(seed_text)
         except ValueError:
             st.error("Sobol seed must be an integer or left blank for a random seed.")
             return
-    if f["f_sampler"] == "mollmetric" and f["f_integrator"] != "mc":
+    if (f["f_sampler"] == "mollmetric" and f["f_outer_convolution"]
+            and f["f_integrator"] != "mc"):
         total_nodes = integration_budget(
             f["f_integrator"], int(f["f_n_samples"]), int(f["f_dimension"])
         )
@@ -578,6 +591,7 @@ def new_run_page():
         initial_cov=f["f_initial_cov"],
         sampler=f["f_sampler"], epsilon=f["f_epsilon"], n_samples=int(f["f_n_samples"]),
         integrator=integrator_config,
+        outer_convolution=bool(f["f_outer_convolution"]),
         output_dir=str(out_dir), scale=f["f_scale"],
         warmup_size=f["f_warmup_size"] if f["f_warmup_size"] > 0 and f["f_warmup_steps"] > 0
         else None,

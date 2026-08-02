@@ -15,6 +15,7 @@ export interface RunConfig {
   initial_cov: number;
   sampler: "mollmetric" | "blob" | "ula";
   epsilon: number;
+  outer_convolution: boolean;
   integrator: "auto" | "mc" | "gh" | "sobol";
   n_samples: number;
   integrator_seed: number | null;

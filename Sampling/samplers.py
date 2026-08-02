@@ -57,6 +57,7 @@ class MollMetric(Sampler):
     # over the first anneal_time units of flow time; None disables annealing
     epsilon_start: float | None = None
     anneal_time: float = 0.0
+    outer_convolution: bool = True
     _flow_time: float = field(default=0.0, init=False)
 
     def __post_init__(self):
@@ -85,25 +86,13 @@ class MollMetric(Sampler):
         grad_log_rho = -(Y - w @ X) / eps
         return -(grad_log_rho + w @ G)
 
-    def vector_field(self, X: torch.Tensor, target: Target, device: str = "cpu") -> torch.Tensor:
-        X = X.to(device)
+    def _velocity(self, X: torch.Tensor, target: Target, device: str) -> torch.Tensor:
         N, d = X.shape
         G = target.gradient(X, device)
         eps = self._current_epsilon()
-        sigma = math.sqrt(eps)
+        if not self.outer_convolution:
+            return self._u(X, X, G, eps)
 
-        assert self.integrator is not None
-        Z, w = self.integrator.nodes(N, d, device, X.dtype)
-        v = torch.zeros_like(X)
-        for k in range(Z.shape[0]):
-            v += w[k] * self._u(X + sigma * Z[k], X, G, eps)
-        return v
-
-    def step(self, X: torch.Tensor, target: Target, step_size: float, device: str = "cpu") -> torch.Tensor:
-        X = X.to(device)
-        N, d = X.shape
-        G = target.gradient(X, device)
-        eps = self._current_epsilon()
         sigma = math.sqrt(eps)
 
         # Z broadcasts over the cloud whether it is (S, N, d) or shared (S, d)
@@ -112,5 +101,14 @@ class MollMetric(Sampler):
         v = torch.zeros_like(X)
         for k in range(Z.shape[0]):
             v += w[k] * self._u(X + sigma * Z[k], X, G, eps)
+        return v
+
+    def vector_field(self, X: torch.Tensor, target: Target, device: str = "cpu") -> torch.Tensor:
+        X = X.to(device)
+        return self._velocity(X, target, device)
+
+    def step(self, X: torch.Tensor, target: Target, step_size: float, device: str = "cpu") -> torch.Tensor:
+        X = X.to(device)
+        v = self._velocity(X, target, device)
         self._flow_time += step_size
         return X + step_size * v
