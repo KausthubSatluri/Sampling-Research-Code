@@ -49,7 +49,8 @@ export default function NewSweep() {
   ]);
   const [variants, setVariants] = useState<SweepVariant[]>([
     { label: "mollmetric", overrides: {
-      sampler: "mollmetric", epsilon: 1, integrator: "auto", n_samples: 3, integrator_seed: null,
+      sampler: "mollmetric", epsilon: 1, outer_convolution: true,
+      integrator: "auto", n_samples: 3, integrator_seed: null,
     } },
     { label: "blob", overrides: { sampler: "blob", epsilon: 1 } },
   ]);
@@ -157,6 +158,9 @@ export default function NewSweep() {
     for (const v of variants) {
       const sampler = (v.overrides.sampler as string) ?? base.sampler;
       if (sampler !== "mollmetric") continue;
+      const outerConvolution = (v.overrides.outer_convolution as boolean | undefined)
+        ?? base.outer_convolution;
+      if (!outerConvolution) continue;
       const integrator = (v.overrides.integrator as string) ?? base.integrator ?? "auto";
       if (integrator === "mc") continue;  // Monte Carlo is never node-capped
       const variantN = (v.overrides.n_samples as number) ?? base.n_samples;
@@ -204,6 +208,7 @@ export default function NewSweep() {
     const next: Partial<RunConfig> = { sampler };
     if (sampler !== "ula") next.epsilon = current.epsilon ?? 1;
     if (sampler === "mollmetric") {
+      next.outer_convolution = current.outer_convolution ?? true;
       next.integrator = current.integrator ?? "auto";
       next.n_samples = current.n_samples ?? 3;
       next.integrator_seed = current.integrator_seed ?? null;
@@ -384,21 +389,43 @@ export default function NewSweep() {
                   )}
                   {v.overrides.sampler === "mollmetric" && <>
                     <label>
+                      <span className="lbl">outer convolution</span>
+                      <select
+                        value={((v.overrides.outer_convolution as boolean | undefined)
+                          ?? base.outer_convolution) ? "enabled" : "disabled"}
+                        onChange={(e) => setOverride(
+                          i, "outer_convolution", e.target.value === "enabled"
+                        )}>
+                        <option value="enabled">enabled</option>
+                        <option value="disabled">disabled</option>
+                      </select>
+                    </label>
+                    <label className={((v.overrides.outer_convolution as boolean | undefined)
+                      ?? base.outer_convolution) ? "" : "dim"}>
                       <span className="lbl">integrator</span>
                       <select value={(v.overrides.integrator as string) ?? "auto"}
+                        disabled={!((v.overrides.outer_convolution as boolean | undefined)
+                          ?? base.outer_convolution)}
                         onChange={(e) => setOverride(i, "integrator", e.target.value)}>
                         {meta.integrators.map((s) => <option key={s}>{s}</option>)}
                       </select>
                     </label>
-                    <label className={sweptParams.has("n_samples") ? "dim" : ""}>
+                    <label className={sweptParams.has("n_samples")
+                      || !((v.overrides.outer_convolution as boolean | undefined)
+                        ?? base.outer_convolution) ? "dim" : ""}>
                       <span className="lbl">integration samples</span>
                       <input type="number" step={1} min={1} value={(v.overrides.n_samples as number) ?? 3}
+                        disabled={!((v.overrides.outer_convolution as boolean | undefined)
+                          ?? base.outer_convolution)}
                         onChange={(e) => setOverride(i, "n_samples", Number(e.target.value))} />
                     </label>
                     {["auto", "sobol"].includes((v.overrides.integrator as string) ?? "auto") && (
-                      <label>
+                      <label className={((v.overrides.outer_convolution as boolean | undefined)
+                        ?? base.outer_convolution) ? "" : "dim"}>
                         <span className="lbl">Sobol seed (blank = random)</span>
                         <input className="mono" value={(v.overrides.integrator_seed as number | null) ?? ""}
+                          disabled={!((v.overrides.outer_convolution as boolean | undefined)
+                            ?? base.outer_convolution)}
                           placeholder="random" onChange={(e) => setOverride(i, "integrator_seed",
                             e.target.value.trim() === "" ? null : Number(e.target.value))} />
                       </label>

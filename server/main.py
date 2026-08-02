@@ -179,7 +179,8 @@ def _validate(config: RunConfig) -> RunConfig:
         raise HTTPException(409, f"Experiments/{slug} already holds or will hold a run")
     if config.device not in _available_devices():
         raise HTTPException(422, f"device {config.device!r} not available on this machine")
-    if config.sampler == "mollmetric" and config.integrator != "mc":
+    if (config.sampler == "mollmetric" and config.outer_convolution
+            and config.integrator != "mc"):
         nodes = integration_budget(config.integrator, config.n_samples, config.dimension)
         if nodes > MAX_INTEGRATION_NODES:
             raise HTTPException(422, f"integration requires {nodes:,} nodes, above the "
@@ -293,6 +294,15 @@ def cancel_sweep(slug: str):
 
 @app.delete("/api/sweeps/{slug}")
 def delete_sweep(slug: str, with_runs: bool = False):
+    # A composed sweep only points at runs owned by other sweeps, so deleting "with runs"
+    # here would destroy those sweeps' data too.  Refuse before anything is dropped.
+    if with_runs:
+        index = sweeps.load_index(slug)
+        if index is not None and index.get("composed"):
+            raise HTTPException(422,
+                f"{slug!r} is a composed view whose runs belong to other sweeps; "
+                f"deleting them here would break those. Delete the index alone "
+                f"(with_runs=false), or delete the source sweeps directly.")
     # Cancel member jobs before dropping the index. sweeps.cancel reads the index
     # to find each member's job id, so it must run first; otherwise queued/running
     # members outlive the deleted sweep as orphaned jobs in the shared queue.

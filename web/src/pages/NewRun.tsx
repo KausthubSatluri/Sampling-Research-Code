@@ -51,14 +51,17 @@ export default function NewRun() {
 
   // auto-integrator resolution preview (server owns the policy)
   useEffect(() => {
-    if (!cfg || cfg.integrator !== "auto") { setAutoLabel(""); return; }
+    if (!cfg || !cfg.outer_convolution || cfg.integrator !== "auto") {
+      setAutoLabel("");
+      return;
+    }
     const t = setTimeout(() => {
       api.meta(cfg.n_samples, cfg.dimension)
         .then((m) => setAutoLabel(m.auto_resolves_to.toUpperCase()))
         .catch(() => {});
     }, 250);
     return () => clearTimeout(t);
-  }, [cfg?.n_samples, cfg?.dimension, cfg?.integrator]);  // eslint-disable-line react-hooks/exhaustive-deps
+  }, [cfg?.n_samples, cfg?.dimension, cfg?.integrator, cfg?.outer_convolution]);  // eslint-disable-line react-hooks/exhaustive-deps
 
   const budget = useMemo(() => {
     if (!cfg) return 0;
@@ -68,14 +71,19 @@ export default function NewRun() {
   if (!meta || !cfg) return <p className="muted">loading…</p>;
 
   const set = (patch: Partial<RunConfig>) => setCfg({ ...cfg, ...patch });
-  const overBudget = cfg.sampler === "mollmetric" && cfg.integrator !== "mc"
-    && budget > meta.max_integration_nodes;
+  const overBudget = cfg.sampler === "mollmetric" && cfg.outer_convolution
+    && cfg.integrator !== "mc" && budget > meta.max_integration_nodes;
   const isMoll = cfg.sampler === "mollmetric";
 
-  const num = (key: keyof RunConfig, label: string, opts: { min?: number; step?: number } = {}) => (
+  const num = (
+    key: keyof RunConfig,
+    label: string,
+    opts: { min?: number; step?: number; disabled?: boolean } = {},
+  ) => (
     <label>
       <span className="lbl">{label}</span>
       <input type="number" value={cfg[key] as number} min={opts.min} step={opts.step ?? "any"}
+        disabled={opts.disabled}
         onChange={(e) => set({ [key]: Number(e.target.value) } as any)} />
     </label>
   );
@@ -87,12 +95,19 @@ export default function NewRun() {
       </select>
     </label>
   );
-  const seg = (label: string, value: string, options: string[], onPick: (v: string) => void) => (
+  const seg = (
+    label: string,
+    value: string,
+    options: string[],
+    onPick: (v: string) => void,
+    disabled = false,
+  ) => (
     <div>
       <span className="lbl">{label}</span>
       <div className="toggle-group seg" role="radiogroup" aria-label={label}>
         {options.map((o) => (
           <button key={o} type="button" className={value === o ? "on" : ""}
+            disabled={disabled}
             onClick={() => onPick(o)}>{o}</button>
         ))}
       </div>
@@ -230,36 +245,47 @@ export default function NewRun() {
           </div>
           <div className={isMoll ? "" : "dim"}>
             <div className="grid c2" style={{ marginBottom: 12 }}>
-              {seg("Integrator", cfg.integrator, meta.integrators,
-                   (v) => set({ integrator: v as RunConfig["integrator"] }))}
-              <div className="grid c2">
-                {num("n_samples",
-                     cfg.integrator === "mc" ? "n_samples (total draws)" : "n_samples (points / dimension)",
-                     { min: 1, step: 1 })}
-                {["auto", "sobol"].includes(cfg.integrator) ? (
-                  <label>
-                    <span className="lbl">Sobol seed (blank = random)</span>
-                    <input className="mono" value={cfg.integrator_seed ?? ""} placeholder="random"
-                      onChange={(e) => set({
-                        integrator_seed: e.target.value.trim() === "" ? null : Number(e.target.value),
-                      })} />
-                  </label>
-                ) : <div />}
-              </div>
+              {seg("Outer convolution", cfg.outer_convolution ? "enabled" : "disabled",
+                   ["enabled", "disabled"],
+                   (v) => set({ outer_convolution: v === "enabled" }),
+                   !isMoll)}
+              <div />
             </div>
-            {isMoll && (
-              <div className={`budget${overBudget ? " over" : ""}`}>
-                <div>
-                  <div className="lab">Integration budget</div>
-                  <div className="val">{budget.toLocaleString()} nodes</div>
-                </div>
-                <div className="track"><div className="fill" style={{ width: `${budgetPct}%` }} /></div>
-                <div className="resolve">
-                  {cfg.integrator === "auto" && autoLabel && <>auto resolves to <b>{autoLabel}</b> · </>}
-                  limit {meta.max_integration_nodes.toLocaleString()}
+            <div className={cfg.outer_convolution ? "" : "dim"}>
+              <div className="grid c2" style={{ marginBottom: 12 }}>
+                {seg("Integrator", cfg.integrator, meta.integrators,
+                     (v) => set({ integrator: v as RunConfig["integrator"] }),
+                     !isMoll || !cfg.outer_convolution)}
+                <div className="grid c2">
+                  {num("n_samples",
+                       cfg.integrator === "mc" ? "n_samples (total draws)" : "n_samples (points / dimension)",
+                       { min: 1, step: 1, disabled: !isMoll || !cfg.outer_convolution })}
+                  {["auto", "sobol"].includes(cfg.integrator) ? (
+                    <label>
+                      <span className="lbl">Sobol seed (blank = random)</span>
+                      <input className="mono" value={cfg.integrator_seed ?? ""} placeholder="random"
+                        disabled={!isMoll || !cfg.outer_convolution}
+                        onChange={(e) => set({
+                          integrator_seed: e.target.value.trim() === "" ? null : Number(e.target.value),
+                        })} />
+                    </label>
+                  ) : <div />}
                 </div>
               </div>
-            )}
+              {isMoll && cfg.outer_convolution && (
+                <div className={`budget${overBudget ? " over" : ""}`}>
+                  <div>
+                    <div className="lab">Integration budget</div>
+                    <div className="val">{budget.toLocaleString()} nodes</div>
+                  </div>
+                  <div className="track"><div className="fill" style={{ width: `${budgetPct}%` }} /></div>
+                  <div className="resolve">
+                    {cfg.integrator === "auto" && autoLabel && <>auto resolves to <b>{autoLabel}</b> · </>}
+                    limit {meta.max_integration_nodes.toLocaleString()}
+                  </div>
+                </div>
+              )}
+            </div>
             {overBudget && (
               <div className="note warn">
                 This exceeds the limit of {meta.max_integration_nodes.toLocaleString()} integration

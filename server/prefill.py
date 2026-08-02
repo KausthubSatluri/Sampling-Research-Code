@@ -48,6 +48,7 @@ def manifest_to_config(name: str, manifest: dict) -> tuple[RunConfig, list[str]]
     s = p["sampler"]
     cfg["sampler"] = SAMPLER_NAMES.get(s["type"], "mollmetric")
     cfg["epsilon"] = float(s.get("epsilon", 1.0))
+    cfg["outer_convolution"] = bool(s.get("outer_convolution", True))
     integ = s.get("integrator")
     if isinstance(integ, dict):
         integ_name = INTEGRATOR_NAMES.get(integ["type"], "mc")

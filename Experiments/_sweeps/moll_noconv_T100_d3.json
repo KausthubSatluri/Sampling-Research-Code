@@ -1,0 +1,319 @@
+{
+ "slug": "moll_noconv_T100_d3",
+ "name": "moll_noconv_T100_d3",
+ "created": "2026-07-29T22:30:05",
+ "mode": "cartesian",
+ "base": {
+  "name": "",
+  "target_kind": "gaussian",
+  "target_mean": 0.0,
+  "target_cov": 1.0,
+  "components": [],
+  "dimension": 3,
+  "count": 1000,
+  "steps": 100,
+  "step_size": 1.0,
+  "initial": "lognormal",
+  "initial_mean": 0.0,
+  "initial_cov": 1.0,
+  "sampler": "mollmetric",
+  "epsilon": 1.0,
+  "outer_convolution": true,
+  "integrator": "auto",
+  "n_samples": 5,
+  "integrator_seed": null,
+  "scale": "log-lin",
+  "warmup_size": 0.0,
+  "warmup_steps": 0,
+  "report": 1,
+  "device": "mps",
+  "animate": false
+ },
+ "axes": [
+  {
+   "param": "epsilon",
+   "values": [
+    1.0,
+    0.5,
+    0.25,
+    0.1,
+    0.05
+   ]
+  },
+  {
+   "param": "step_size",
+   "values": [
+    1.0,
+    0.5,
+    0.25,
+    0.1,
+    0.05
+   ]
+  }
+ ],
+ "tuples": null,
+ "flow_time": 100.0,
+ "variants": [
+  {
+   "label": "mollmetric_noconv",
+   "overrides": {
+    "sampler": "mollmetric",
+    "integrator": "auto",
+    "n_samples": 5,
+    "outer_convolution": false
+   }
+  }
+ ],
+ "members": [
+  {
+   "run": "moll_noconv_T100_d3__mollmetric_noconv__epsilon-1__step_size-1",
+   "variant": "mollmetric_noconv",
+   "coords": {
+    "epsilon": 1.0,
+    "step_size": 1.0
+   },
+   "job_id": "138d69d46592",
+   "error": null
+  },
+  {
+   "run": "moll_noconv_T100_d3__mollmetric_noconv__epsilon-1__step_size-0p5",
+   "variant": "mollmetric_noconv",
+   "coords": {
+    "epsilon": 1.0,
+    "step_size": 0.5
+   },
+   "job_id": "243a6ad06493",
+   "error": null
+  },
+  {
+   "run": "moll_noconv_T100_d3__mollmetric_noconv__epsilon-1__step_size-0p25",
+   "variant": "mollmetric_noconv",
+   "coords": {
+    "epsilon": 1.0,
+    "step_size": 0.25
+   },
+   "job_id": "56b4d5c53c3e",
+   "error": null
+  },
+  {
+   "run": "moll_noconv_T100_d3__mollmetric_noconv__epsilon-1__step_size-0p1",
+   "variant": "mollmetric_noconv",
+   "coords": {
+    "epsilon": 1.0,
+    "step_size": 0.1
+   },
+   "job_id": "17d7bb44fdf0",
+   "error": null
+  },
+  {
+   "run": "moll_noconv_T100_d3__mollmetric_noconv__epsilon-1__step_size-0p05",
+   "variant": "mollmetric_noconv",
+   "coords": {
+    "epsilon": 1.0,
+    "step_size": 0.05
+   },
+   "job_id": "29c61e9af408",
+   "error": null
+  },
+  {
+   "run": "moll_noconv_T100_d3__mollmetric_noconv__epsilon-0p5__step_size-1",
+   "variant": "mollmetric_noconv",
+   "coords": {
+    "epsilon": 0.5,
+    "step_size": 1.0
+   },
+   "job_id": "2661940889d7",
+   "error": null
+  },
+  {
+   "run": "moll_noconv_T100_d3__mollmetric_noconv__epsilon-0p5__step_size-0p5",
+   "variant": "mollmetric_noconv",
+   "coords": {
+    "epsilon": 0.5,
+    "step_size": 0.5
+   },
+   "job_id": "2887dd9d496c",
+   "error": null
+  },
+  {
+   "run": "moll_noconv_T100_d3__mollmetric_noconv__epsilon-0p5__step_size-0p25",
+   "variant": "mollmetric_noconv",
+   "coords": {
+    "epsilon": 0.5,
+    "step_size": 0.25
+   },
+   "job_id": "8b519e283685",
+   "error": null
+  },
+  {
+   "run": "moll_noconv_T100_d3__mollmetric_noconv__epsilon-0p5__step_size-0p1",
+   "variant": "mollmetric_noconv",
+   "coords": {
+    "epsilon": 0.5,
+    "step_size": 0.1
+   },
+   "job_id": "674aa05f9d8e",
+   "error": null
+  },
+  {
+   "run": "moll_noconv_T100_d3__mollmetric_noconv__epsilon-0p5__step_size-0p05",
+   "variant": "mollmetric_noconv",
+   "coords": {
+    "epsilon": 0.5,
+    "step_size": 0.05
+   },
+   "job_id": "e47b5ed0178d",
+   "error": null
+  },
+  {
+   "run": "moll_noconv_T100_d3__mollmetric_noconv__epsilon-0p25__step_size-1",
+   "variant": "mollmetric_noconv",
+   "coords": {
+    "epsilon": 0.25,
+    "step_size": 1.0
+   },
+   "job_id": "405a896eb838",
+   "error": null
+  },
+  {
+   "run": "moll_noconv_T100_d3__mollmetric_noconv__epsilon-0p25__step_size-0p5",
+   "variant": "mollmetric_noconv",
+   "coords": {
+    "epsilon": 0.25,
+    "step_size": 0.5
+   },
+   "job_id": "9a6d0151be6e",
+   "error": null
+  },
+  {
+   "run": "moll_noconv_T100_d3__mollmetric_noconv__epsilon-0p25__step_size-0p25",
+   "variant": "mollmetric_noconv",
+   "coords": {
+    "epsilon": 0.25,
+    "step_size": 0.25
+   },
+   "job_id": "d76272072e5c",
+   "error": null
+  },
+  {
+   "run": "moll_noconv_T100_d3__mollmetric_noconv__epsilon-0p25__step_size-0p1",
+   "variant": "mollmetric_noconv",
+   "coords": {
+    "epsilon": 0.25,
+    "step_size": 0.1
+   },
+   "job_id": "0c1d38167bd6",
+   "error": null
+  },
+  {
+   "run": "moll_noconv_T100_d3__mollmetric_noconv__epsilon-0p25__step_size-0p05",
+   "variant": "mollmetric_noconv",
+   "coords": {
+    "epsilon": 0.25,
+    "step_size": 0.05
+   },
+   "job_id": "484495d211d2",
+   "error": null
+  },
+  {
+   "run": "moll_noconv_T100_d3__mollmetric_noconv__epsilon-0p1__step_size-1",
+   "variant": "mollmetric_noconv",
+   "coords": {
+    "epsilon": 0.1,
+    "step_size": 1.0
+   },
+   "job_id": "45a8db3750c7",
+   "error": null
+  },
+  {
+   "run": "moll_noconv_T100_d3__mollmetric_noconv__epsilon-0p1__step_size-0p5",
+   "variant": "mollmetric_noconv",
+   "coords": {
+    "epsilon": 0.1,
+    "step_size": 0.5
+   },
+   "job_id": "fee20b623d7a",
+   "error": null
+  },
+  {
+   "run": "moll_noconv_T100_d3__mollmetric_noconv__epsilon-0p1__step_size-0p25",
+   "variant": "mollmetric_noconv",
+   "coords": {
+    "epsilon": 0.1,
+    "step_size": 0.25
+   },
+   "job_id": "908d083787f6",
+   "error": null
+  },
+  {
+   "run": "moll_noconv_T100_d3__mollmetric_noconv__epsilon-0p1__step_size-0p1",
+   "variant": "mollmetric_noconv",
+   "coords": {
+    "epsilon": 0.1,
+    "step_size": 0.1
+   },
+   "job_id": "37440da369c7",
+   "error": null
+  },
+  {
+   "run": "moll_noconv_T100_d3__mollmetric_noconv__epsilon-0p1__step_size-0p05",
+   "variant": "mollmetric_noconv",
+   "coords": {
+    "epsilon": 0.1,
+    "step_size": 0.05
+   },
+   "job_id": "f95c018a0e2b",
+   "error": null
+  },
+  {
+   "run": "moll_noconv_T100_d3__mollmetric_noconv__epsilon-0p05__step_size-1",
+   "variant": "mollmetric_noconv",
+   "coords": {
+    "epsilon": 0.05,
+    "step_size": 1.0
+   },
+   "job_id": "d0828cac9a9c",
+   "error": null
+  },
+  {
+   "run": "moll_noconv_T100_d3__mollmetric_noconv__epsilon-0p05__step_size-0p5",
+   "variant": "mollmetric_noconv",
+   "coords": {
+    "epsilon": 0.05,
+    "step_size": 0.5
+   },
+   "job_id": "bb85bd79371d",
+   "error": null
+  },
+  {
+   "run": "moll_noconv_T100_d3__mollmetric_noconv__epsilon-0p05__step_size-0p25",
+   "variant": "mollmetric_noconv",
+   "coords": {
+    "epsilon": 0.05,
+    "step_size": 0.25
+   },
+   "job_id": "7b72c34fa87b",
+   "error": null
+  },
+  {
+   "run": "moll_noconv_T100_d3__mollmetric_noconv__epsilon-0p05__step_size-0p1",
+   "variant": "mollmetric_noconv",
+   "coords": {
+    "epsilon": 0.05,
+    "step_size": 0.1
+   },
+   "job_id": "fb420119f13b",
+   "error": null
+  },
+  {
+   "run": "moll_noconv_T100_d3__mollmetric_noconv__epsilon-0p05__step_size-0p05",
+   "variant": "mollmetric_noconv",
+   "coords": {
+    "epsilon": 0.05,
+    "step_size": 0.05
+   },
+   "job_id": "ba8100a43827",
+   "error": null
+  }
+ ]
+}

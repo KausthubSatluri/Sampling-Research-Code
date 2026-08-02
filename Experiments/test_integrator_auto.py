@@ -247,7 +247,16 @@ def test_dashboard_helpers_and_wiring() -> None:
     }))
     assert (direct["f_integrator"], direct["f_n_samples"]) == ("sobol", 8)
     assert direct["f_integrator_seed"] == "1729"
+    assert direct["f_outer_convolution"] is True
     assert direct_notes == []
+
+    disabled_manifest = manifest({
+        "type": "SobolIntegrator", "n_samples": 8,
+        "sample_scope": "per_dimension", "seed": 1729,
+    })
+    disabled_manifest["params"]["sampler"]["outer_convolution"] = False
+    disabled, _ = prefill(disabled_manifest)
+    assert disabled["f_outer_convolution"] is False
 
     unseeded_sobol, _ = prefill(manifest({
         "type": "SobolIntegrator", "n_samples": 8,
@@ -291,6 +300,7 @@ def test_dashboard_helpers_and_wiring() -> None:
     }
     assert assignments["FORM_DEFAULTS"]["f_integrator"] == "auto"
     assert assignments["FORM_DEFAULTS"]["f_n_samples"] == 3
+    assert assignments["FORM_DEFAULTS"]["f_outer_convolution"] is True
     assert assignments["MAX_INTEGRATION_NODES"] == 390_625
 
     integrator_selectors = [
@@ -314,6 +324,7 @@ def test_dashboard_helpers_and_wiring() -> None:
     assert "integrator != \"mc\"" in source
     assert "cfg.AutoIntegrator" in source and "cfg.SobolIntegrator" in source
     assert "n_samples=int(f[\"f_n_samples\"]), seed=integration_seed" in source
+    assert "outer_convolution=bool(f[\"f_outer_convolution\"])" in source
 
 
 def main() -> None:
