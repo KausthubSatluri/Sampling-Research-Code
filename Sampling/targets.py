@@ -77,3 +77,4 @@ class GaussianMixtureTarget(Target):
         r = torch.softmax(logw + log_comp, dim=-1)
         grad = (r.unsqueeze(-1) * prec).sum(1)
         return grad
+    
